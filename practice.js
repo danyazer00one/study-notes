@@ -24,12 +24,15 @@
     var isGlobalSearch = Boolean(ctx.searchQuery) && ctx.searchScope === "all";
 
     var filtered = allTasks.filter(function (task) {
+      if (task.category === "seminar" || task.category === "homework") {
+        return false;
+      }
       if (!isGlobalSearch && ctx.activeSubject && task.subjectId !== ctx.activeSubject) {
         return false;
       }
       if (ctx.searchQuery) {
         var q = ctx.searchQuery.toLowerCase();
-        var hay = [task.title, task.groupTitle, task.condition, task.source, task.answer]
+        var hay = [task.title, task.groupTitle, task.condition, task.source, task.answer, task.examType]
           .join(" ")
           .toLowerCase();
         if (hay.indexOf(q) === -1) return false;
@@ -43,8 +46,8 @@
     header.className = "note-header";
     var subj = ctx.getSubjectById(ctx.activeSubject);
     header.innerHTML =
-      "<h1>Контрольные и практика" + (!isGlobalSearch && subj ? " — " + ctx.escapeHtml(subj.name) : "") + "</h1>" +
-      "<p class=\"note-summary\">Задачи из твоих семинаров и контрольных с 3-ступенчатыми подсказками: от идеи до полного пошагового разбора.</p>";
+      "<h1>Контрольные и экзамены" + (!isGlobalSearch && subj ? " — " + ctx.escapeHtml(subj.name) : "") + "</h1>" +
+      "<p class=\"note-summary\">Реальные контрольные работы, рубежки и экзаменационные варианты с 3-ступенчатыми подсказками и полным разбором. Разборы семинаров и домашек находятся в библиотеке во вкладке «Конспекты».</p>";
     container.appendChild(header);
 
     if (filtered.length === 0) {
@@ -56,9 +59,9 @@
           "<p>Попробуй изменить поисковый запрос или переключить область поиска.</p>";
       } else {
         empty.innerHTML =
-          "<h2>Задачи по этому предмету ещё не добавлены</h2>" +
+          "<h2>Контрольные по этому предмету ещё не добавлены</h2>" +
           "<p>Для предмета <strong>" + ctx.escapeHtml(subj ? subj.fullName : "") + "</strong> " +
-          "(папка <code>" + ctx.escapeHtml(subj ? subj.folder : "") + "</code>) тренировочные задачи появятся по мере разбора лекций и семинаров.</p>";
+          "контрольные работы, рубежки и экзаменационные варианты появятся здесь, когда мы их разберём. Семинары и домашки смотри в левой панели «Библиотека».</p>";
       }
       container.appendChild(empty);
       return;
@@ -90,7 +93,8 @@
 
         var tag = document.createElement("span");
         tag.className = "kind-tag";
-        tag.textContent = "Задача" + (task.difficulty ? " • " + task.difficulty : "");
+        var tagPrefix = task.examType || "Задача";
+        tag.textContent = tagPrefix + (task.difficulty ? " • " + task.difficulty : "");
         titleWrap.appendChild(tag);
 
         var h3 = document.createElement("h3");

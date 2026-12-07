@@ -10,8 +10,26 @@
     intuition: { label: "Интуиция и пример", icon: "💡" },
     trap: { label: "Ловушка на экзамене", icon: "⚠️" },
     algorithm: { label: "Алгоритм решения", icon: "⚙️" },
-    proof: { label: "Доказательство", icon: "🧩" }
+    proof: { label: "Доказательство", icon: "🧩" },
+    task: { label: "Задача", icon: "📝" }
   };
+
+  var CATEGORY_META = [
+    { id: "lecture", label: "Лекции", icon: "📘", badge: "Лекция" },
+    { id: "seminar", label: "Семинары", icon: "✏️", badge: "Семинар" },
+    { id: "homework", label: "Домашки (ДЗ)", icon: "🏠", badge: "Домашка (ДЗ)" }
+  ];
+
+  function getNoteCategory(note) {
+    if (note && (note.category === "lecture" || note.category === "seminar" || note.category === "homework")) {
+      return note.category;
+    }
+    return "lecture";
+  }
+
+  function getCategoryInfo(catId) {
+    return CATEGORY_META.find(function (c) { return c.id === catId; }) || CATEGORY_META[0];
+  }
 
   function loadJson(key, fallback) {
     try {
@@ -399,10 +417,9 @@
       btn.type = "button";
       btn.className = "subject-pill" + (subj.id === uiState.activeSubject ? " is-active" : "");
       var readyCount = getNotesForSubject(subj.id).length;
-      var totalCount = (subj.discoveredSources || []).length;
       btn.innerHTML =
         "<span>" + escapeHtml(subj.name) + "</span>" +
-        "<span class=\"subject-count\">" + readyCount + "/" + totalCount + "</span>";
+        "<span class=\"subject-count\">" + readyCount + "</span>";
       btn.addEventListener("click", function () {
         uiState.activeSubject = subj.id;
         var subjNotes = getNotesForSubject(subj.id);
@@ -415,29 +432,41 @@
   }
 
   function renderLibrarySidebar() {
-    var subj = getSubjectById(uiState.activeSubject);
     libraryContentEl.innerHTML = "";
 
     var subjNotes = getNotesForSubject(uiState.activeSubject);
-    var lbl1 = document.createElement("div");
-    lbl1.className = "lib-section-label";
-    lbl1.textContent = "Готовые конспекты";
-    libraryContentEl.appendChild(lbl1);
-
     if (subjNotes.length === 0) {
       var p = document.createElement("p");
-      p.className = "lib-item-sub";
-      p.textContent = "Пока нет разобранных карточек для этого предмета.";
+      p.className = "lib-item-sub lib-empty-msg";
+      p.textContent = "Пока нет материалов для этого предмета.";
       libraryContentEl.appendChild(p);
-    } else {
-      var activeNote = getActiveNote();
-      subjNotes.forEach(function (n) {
+      return;
+    }
+
+    var activeNote = getActiveNote();
+    CATEGORY_META.forEach(function (cat) {
+      var groupNotes = subjNotes.filter(function (n) {
+        return getNoteCategory(n) === cat.id;
+      });
+      if (groupNotes.length === 0) return;
+
+      var lbl = document.createElement("div");
+      lbl.className = "lib-section-label";
+      lbl.innerHTML =
+        "<span aria-hidden=\"true\">" + cat.icon + "</span> " +
+        "<span>" + escapeHtml(cat.label) + "</span>" +
+        "<span class=\"lib-section-count\">" + groupNotes.length + "</span>";
+      libraryContentEl.appendChild(lbl);
+
+      groupNotes.forEach(function (n) {
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = "lib-item" + (activeNote && activeNote.id === n.id ? " is-active" : "");
+        var count = n.cards ? n.cards.length : 0;
+        var isTaskNote = cat.id !== "lecture" || (count > 0 && n.cards.every(function (c) { return c.kind === "task"; }));
         btn.innerHTML =
           "<span>" + formatTitleHtml(n.title) + "</span>" +
-          "<span class=\"lib-item-sub\">Карточек: " + (n.cards ? n.cards.length : 0) + "</span>";
+          "<span class=\"lib-item-sub\">" + (isTaskNote ? "Задач: " : "Карточек: ") + count + "</span>";
         btn.addEventListener("click", function () {
           uiState.mode = "notes";
           uiState.activeNoteId = n.id;
@@ -446,23 +475,8 @@
         });
         libraryContentEl.appendChild(btn);
       });
-    }
+    });
 
-    if (subj && Array.isArray(subj.discoveredSources)) {
-      var lbl2 = document.createElement("div");
-      lbl2.className = "lib-section-label";
-      lbl2.textContent = "Исходные файлы (" + subj.folder + ")";
-      libraryContentEl.appendChild(lbl2);
-
-      subj.discoveredSources.forEach(function (src) {
-        var row = document.createElement("div");
-        row.className = "source-item";
-        row.innerHTML =
-          "<strong>" + escapeHtml(src.title) + "</strong>" +
-          "<span class=\"source-path\">" + escapeHtml(src.path) + "</span>";
-        libraryContentEl.appendChild(row);
-      });
-    }
     renderMath(libraryContentEl);
   }
 
@@ -600,8 +614,9 @@
 
     var titleWrap = document.createElement("div");
     titleWrap.className = "card-title-wrap";
+    var tagLabel = meta.label + (card.difficulty ? " • " + card.difficulty : "");
     titleWrap.innerHTML =
-      "<span class=\"kind-tag\"><span aria-hidden=\"true\">" + meta.icon + "</span><span>" + escapeHtml(meta.label) + "</span></span>" +
+      "<span class=\"kind-tag\"><span aria-hidden=\"true\">" + meta.icon + "</span><span>" + escapeHtml(tagLabel) + "</span></span>" +
       "<h2 class=\"card-title\">" + formatTitleHtml(card.title) + "</h2>";
 
     var tl = document.createElement("div");
@@ -631,6 +646,113 @@
     head.appendChild(titleWrap);
     head.appendChild(tl);
     art.appendChild(head);
+
+    // Карточка задачи (для семинаров и ДЗ) с 3-ступенчатыми подсказками и пошаговым разбором
+    if (card.kind === "task" || (!card.formal && card.condition)) {
+      if (card.source) {
+        var srcWrap = document.createElement("div");
+        srcWrap.className = "source-badges";
+        srcWrap.innerHTML = "<span class=\"source-badge\">Источник: " + escapeHtml(card.source) + "</span>";
+        art.appendChild(srcWrap);
+      }
+
+      var condLayer = document.createElement("section");
+      condLayer.className = "card-layer layer-formal";
+      condLayer.innerHTML =
+        "<div class=\"layer-label\">Условие</div>" +
+        "<div>" + formatRichText(card.condition || "") + "</div>";
+      art.appendChild(condLayer);
+
+      if (card.visual && window.STUDY_VISUALS) {
+        var visLayer = document.createElement("section");
+        visLayer.className = "card-layer layer-visual";
+        visLayer.innerHTML = "<div class=\"layer-label\">Иллюстрация</div>";
+        visLayer.appendChild(window.STUDY_VISUALS.renderVisualBlock(card.visual));
+        art.appendChild(visLayer);
+      }
+
+      var hintBar = document.createElement("div");
+      hintBar.className = "practice-hints";
+
+      var stageOut = document.createElement("div");
+      var b1 = document.createElement("button");
+      var b2 = document.createElement("button");
+      var b3 = document.createElement("button");
+      var bHide = document.createElement("button");
+      b1.type = b2.type = b3.type = bHide.type = "button";
+      b1.className = b2.className = b3.className = bHide.className = "step-btn";
+      b1.textContent = "Подсказка 1 (с чего начать)";
+      b2.textContent = "Подсказка 2 (формула / метод)";
+      b3.textContent = "Полное пошаговое решение";
+      bHide.textContent = "Скрыть";
+      bHide.hidden = true;
+
+      var unlocked = 0;
+      function renderTaskStages() {
+        stageOut.innerHTML = "";
+        bHide.hidden = unlocked === 0;
+        if (unlocked >= 1 && card.hint1) {
+          var h1 = document.createElement("div");
+          h1.className = "hint-box";
+          h1.innerHTML = "<strong>Подсказка 1:</strong> " + formatRichText(card.hint1);
+          stageOut.appendChild(h1);
+        }
+        if (unlocked >= 2 && card.hint2) {
+          var h2box = document.createElement("div");
+          h2box.className = "hint-box";
+          h2box.innerHTML = "<strong>Подсказка 2:</strong> " + formatRichText(card.hint2);
+          stageOut.appendChild(h2box);
+        }
+        if (unlocked >= 3) {
+          var sol = document.createElement("section");
+          sol.className = "card-layer layer-example";
+          var stepsHtml = (card.steps || []).map(function (st, i) {
+            return (
+              "<div class=\"step-item\">" +
+              "<div class=\"step-action\">Шаг " + (i + 1) + ". " + formatRichText(st.action) + "</div>" +
+              "<div class=\"step-why\"><strong>Почему:</strong> " + formatRichText(st.why) + "</div>" +
+              "</div>"
+            );
+          }).join("");
+          sol.innerHTML =
+            "<div class=\"layer-label\">Полное пошаговое решение</div>" +
+            "<div class=\"steps-list\">" + stepsHtml + "</div>" +
+            (card.answer ? "<p class=\"task-answer\"><strong>Ответ:</strong> " + formatRichText(card.answer) + "</p>" : "");
+          stageOut.appendChild(sol);
+        }
+        renderMath(stageOut);
+      }
+
+      b1.addEventListener("click", function () { unlocked = Math.max(unlocked, 1); renderTaskStages(); });
+      b2.addEventListener("click", function () { unlocked = Math.max(unlocked, 2); renderTaskStages(); });
+      b3.addEventListener("click", function () { unlocked = 3; renderTaskStages(); });
+      bHide.addEventListener("click", function () { unlocked = 0; renderTaskStages(); });
+
+      if (card.hint1) hintBar.appendChild(b1);
+      if (card.hint2) hintBar.appendChild(b2);
+      hintBar.appendChild(b3);
+      hintBar.appendChild(bHide);
+      art.appendChild(hintBar);
+      art.appendChild(stageOut);
+
+      if (Array.isArray(card.traps) && card.traps.length > 0) {
+        var taskTraps = document.createElement("section");
+        taskTraps.className = "card-layer layer-traps";
+        var taskTrapsHtml = card.traps.map(function (t) {
+          if (typeof t === "string") return "<div class=\"trap-entry\">" + formatRichText(t) + "</div>";
+          return (
+            "<div class=\"trap-entry\">" +
+            (t.title ? "<strong>" + formatTitleHtml(t.title) + ":</strong> " : "") +
+            formatRichText(t.detail || t.text || "") +
+            "</div>"
+          );
+        }).join("");
+        taskTraps.innerHTML = "<div class=\"layer-label\">Ловушки и частые ошибки</div>" + taskTrapsHtml;
+        art.appendChild(taskTraps);
+      }
+
+      return art;
+    }
 
     // Слой 1: Prereqs
     if (Array.isArray(card.prereqs) && card.prereqs.length > 0) {
@@ -741,6 +863,11 @@
       card.title,
       card.intuition,
       card.formal,
+      card.condition,
+      card.hint1,
+      card.hint2,
+      card.answer,
+      card.source,
       card.workedExample && card.workedExample.problem,
       (card.traps || []).map(function (t) { return typeof t === "string" ? t : (t.title + " " + t.detail); }).join(" ")
     ].join(" ").toLowerCase();
@@ -778,7 +905,7 @@
       if (matchedPairs.length === 0) {
         var emptySearch = document.createElement("div");
         emptySearch.className = "panel-card";
-        emptySearch.innerHTML = "<p>По запросу ничего не найдено среди загруженных конспектов. Проверь найденные исходные файлы в библиотеке слева.</p>";
+        emptySearch.innerHTML = "<p>По запросу ничего не найдено среди загруженных материалов. Попробуй изменить запрос или область поиска.</p>";
         viewRootEl.appendChild(emptySearch);
       } else {
         matchedPairs.forEach(function (p) {
@@ -800,26 +927,14 @@
       dash.innerHTML =
         "<h1>" + escapeHtml(subj ? subj.fullName : "Study Hub") + "</h1>" +
         "<p class=\"note-summary\">" + escapeHtml(subj ? subj.description : "") + "</p>" +
-        "<div class=\"source-badges\"><span class=\"source-badge\">Папка: " + escapeHtml(subj ? subj.folder : "") + "</span>" +
-        (subj && subj.lecturer ? "<span class=\"source-badge\">Лектор: " + escapeHtml(subj.lecturer) + "</span>" : "") +
-        "</div>";
+        (subj && subj.lecturer ? "<div class=\"source-badges\"><span class=\"source-badge\">Лектор: " + escapeHtml(subj.lecturer) + "</span></div>" : "");
       viewRootEl.appendChild(dash);
 
       var card = document.createElement("section");
       card.className = "panel-card";
-      var rowsHtml = ((subj && subj.discoveredSources) || []).map(function (src) {
-        return (
-          "<div class=\"source-row\">" +
-          "<strong>" + escapeHtml(src.title) + "</strong>" +
-          "<code>" + escapeHtml(src.path) + "</code>" +
-          "</div>"
-        );
-      }).join("");
       card.innerHTML =
-        "<h2>Оболочка готова — ждём первый эталонный конспект</h2>" +
-        "<p>По правилам проекта сначала мы выбираем <strong>одну лекцию</strong> (рекомендуется по Линалу), " +
-        "разбираем её по 6-слойному стандарту с SVG-иллюстрациями и прогоняем через <code>validate_note.py</code>.</p>" +
-        "<div class=\"source-grid\">" + rowsHtml + "</div>";
+        "<h2>Материалы по этому предмету ещё не добавлены</h2>" +
+        "<p>Разобранные лекции, семинары и домашки появятся в библиотеке слева по мере добавления.</p>";
       viewRootEl.appendChild(card);
       return;
     }
@@ -842,13 +957,15 @@
 
     var hdr = document.createElement("header");
     hdr.className = "note-header";
+    var catInfo = getCategoryInfo(getNoteCategory(activeNote));
+    var catBadge = "<span class=\"source-badge category-badge category-badge--" + catInfo.id + "\">" + catInfo.icon + " " + escapeHtml(catInfo.badge) + "</span>";
     var srcHtml = (activeNote.sources || []).map(function (s) {
       return "<span class=\"source-badge\">Источник: " + escapeHtml(s) + "</span>";
     }).join("");
     hdr.innerHTML =
       "<h1>" + formatTitleHtml(activeNote.title) + "</h1>" +
       "<p class=\"note-summary\">" + formatTitleHtml(activeNote.summary || "") + "</p>" +
-      "<div class=\"source-badges\">" + srcHtml + "</div>";
+      "<div class=\"source-badges\">" + catBadge + srcHtml + "</div>";
     viewRootEl.appendChild(hdr);
 
     if (visibleCards.length === 0) {

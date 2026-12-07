@@ -436,15 +436,37 @@ html[data-view-mode="mobile"] .btn-label {
 }
 
 .lib-section-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.78rem;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-dim);
-  margin: 14px 0 6px;
+  margin: 16px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
 }
 
 .lib-section-label:first-child {
   margin-top: 0;
+}
+
+.lib-section-count {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 1.5;
+}
+
+.lib-empty-msg {
+  padding: 6px 4px;
+  margin: 0;
 }
 
 .lib-item {
@@ -473,22 +495,6 @@ html[data-view-mode="mobile"] .btn-label {
 .lib-item-sub {
   font-size: 0.78rem;
   color: var(--text-muted);
-}
-
-.source-item {
-  padding: 7px 9px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--border);
-  margin-bottom: 6px;
-  font-size: 0.84rem;
-}
-
-.source-path {
-  display: block;
-  font-size: 0.74rem;
-  color: var(--text-dim);
-  word-break: break-word;
-  margin-top: 2px;
 }
 
 /* Правая панель — содержание */
@@ -631,7 +637,30 @@ html[data-view-mode="mobile"] .btn-label {
 .study-card[data-kind="intuition"] { --card-accent: var(--c-int); }
 .study-card[data-kind="trap"] { --card-accent: var(--c-trap); }
 .study-card[data-kind="algorithm"],
-.study-card[data-kind="proof"] { --card-accent: var(--c-proof); }
+.study-card[data-kind="proof"],
+.study-card[data-kind="task"] { --card-accent: var(--c-proof); }
+
+.category-badge {
+  font-weight: 600;
+}
+
+.category-badge--lecture {
+  color: var(--c-def-text);
+  border-color: rgba(var(--rgb-def), 0.45);
+  background: rgba(var(--rgb-def), 0.12);
+}
+
+.category-badge--seminar {
+  color: var(--c-int-text);
+  border-color: rgba(var(--rgb-int), 0.45);
+  background: rgba(var(--rgb-int), 0.12);
+}
+
+.category-badge--homework {
+  color: var(--c-thm-text);
+  border-color: rgba(var(--rgb-thm), 0.45);
+  background: rgba(var(--rgb-thm), 0.12);
+}
 
 .card-head {
   display: flex;
@@ -1292,23 +1321,6 @@ details.spoiler[open] > summary::before {
   margin-bottom: 18px;
 }
 
-.source-grid {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.source-row {
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-page);
-  border: 1px solid var(--border);
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .practice-hints {
   display: flex;
   flex-wrap: wrap;
@@ -1323,6 +1335,12 @@ details.spoiler[open] > summary::before {
   background: var(--bg-page);
   border: 1px solid var(--border);
   border-left: 3px solid var(--c-thm);
+}
+
+.task-answer {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 /* Адаптивность */

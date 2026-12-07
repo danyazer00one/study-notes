@@ -1,0 +1,1091 @@
+(function () {
+  "use strict";
+
+  var MASTERY_KEY = "studyHub.mastery.v1";
+  var UI_KEY = "studyHub.ui.v1";
+
+  var KIND_META = {
+    definition: { label: "Определение / База", icon: "📘" },
+    theorem: { label: "Теорема / Закон", icon: "📐" },
+    intuition: { label: "Интуиция и пример", icon: "💡" },
+    trap: { label: "Ловушка на экзамене", icon: "⚠️" },
+    algorithm: { label: "Алгоритм решения", icon: "⚙️" },
+    proof: { label: "Доказательство", icon: "🧩" }
+  };
+
+  function loadJson(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function saveJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function escapeRegExp(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function renderMath(el) {
+    if (!el || typeof window.renderMathInElement !== "function") return;
+    try {
+      window.renderMathInElement(el, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "\\[", right: "\\]", display: true },
+          { left: "$", right: "$", display: false },
+          { left: "\\(", right: "\\)", display: false }
+        ],
+        throwOnError: false
+      });
+    } catch (_) {}
+  }
+
+  var subjects = Array.isArray(window.STUDY_SUBJECTS) ? window.STUDY_SUBJECTS : [];
+  var notes = Array.isArray(window.STUDY_NOTES) ? window.STUDY_NOTES : [];
+  var glossary = Array.isArray(window.STUDY_GLOSSARY) ? window.STUDY_GLOSSARY : [];
+
+  var glossaryById = {};
+  var glossaryMatchers = [];
+  glossary.forEach(function (g) {
+    glossaryById[g.id] = g;
+    var forms = [g.term].concat(g.aliases || []);
+    forms.forEach(function (f) {
+      if (f && f.trim().length >= 3) {
+        glossaryMatchers.push({ phrase: f.trim(), id: g.id });
+      }
+    });
+  });
+  glossaryMatchers.sort(function (a, b) {
+    return b.phrase.length - a.phrase.length;
+  });
+
+  var glossaryRegex = null;
+  var phraseToId = {};
+  if (glossaryMatchers.length > 0) {
+    glossaryMatchers.forEach(function (m) {
+      phraseToId[m.phrase.toLowerCase()] = m.id;
+    });
+    var pattern = glossaryMatchers.map(function (m) { return escapeRegExp(m.phrase); }).join("|");
+    glossaryRegex = new RegExp("(^|[^A-Za-zА-Яа-яЁё0-9_])(" + pattern + ")(?![A-Za-zА-Яа-яЁё0-9_])", "gi");
+  }
+
+  // Подсветка терминов только в обычном тексте, не трогая LaTeX ($...$, $$...$$), <code>...</code> и HTML-теги
+  function linkGlossaryTerms(htmlStr) {
+    if (!glossaryRegex || !htmlStr) return String(htmlStr || "");
+    var tokens = String(htmlStr).split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|<code\b[^>]*>[\s\S]*?<\/code>|<[^>]+>)/gi);
+    var usedOnSegment = 0;
+
+    return tokens.map(function (tok) {
+      if (!tok) return "";
+      if (tok.startsWith("$") || tok.startsWith("\\(") || tok.startsWith("\\[") || tok.startsWith("<")) {
+        return tok;
+      }
+      return tok.replace(glossaryRegex, function (full, prefix, matched) {
+        if (usedOnSegment > 12) return full;
+        var tid = phraseToId[matched.toLowerCase()];
+        if (!tid) return full;
+        usedOnSegment += 1;
+        return (
+          prefix +
+          "<button type=\"button\" class=\"glossary-term\" data-term-id=\"" +
+          escapeHtml(tid) +
+          "\">" +
+          matched +
+          "</button>"
+        );
+      });
+    }).join("");
+  }
+
+  // Безопасный парсер инлайн-Markdown (**жирный**, *курсив*, `код`), сохраняющий формулы KaTeX
+  function stashMathAndCode(raw) {
+    var stash = [];
+    var protectedText = String(raw || "").replace(
+      /(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|`[^`\n]+`)/g,
+      function (match) {
+        var idx = stash.length;
+        if (match.charAt(0) === "`") {
+          stash.push("<code>" + escapeHtml(match.slice(1, -1)) + "</code>");
+        } else {
+          stash.push(match);
+        }
+        return "\u0000STASH" + idx + "\u0000";
+      }
+    );
+    return { text: protectedText, stash: stash };
+  }
+
+  function restoreStash(text, stash) {
+    return text.replace(/\u0000STASH(\d+)\u0000/g, function (_, idx) {
+      return stash[Number(idx)] || "";
+    });
+  }
+
+  function formatInlineMarkdown(escapedLine) {
+    return escapedLine
+      .replace(/\*\*([\s\S]+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+  }
+
+  // Форматирование заголовков и TOC (с поддержкой $...$, `code`, **bold**, без кнопок внутри ссылок/заголовков)
+  function formatTitleHtml(text) {
+    var s = stashMathAndCode(text);
+    var out = formatInlineMarkdown(escapeHtml(s.text));
+    return restoreStash(out, s.stash);
+  }
+
+  // Полное форматирование текста карточек: списки (- и 1.), **жирный**, *курсив*, `код`, KaTeX и термины глоссария
+  function renderMarkdownBlocks(rawText) {
+    var s = stashMathAndCode(rawText);
+    var lines = s.text.split(/\r?\n/);
+    var htmlParts = [];
+    var paraLines = [];
+    var listType = null; // "ul" | "ol"
+    var listItems = [];
+
+    function flushPara() {
+      if (paraLines.length > 0) {
+        htmlParts.push("<p class=\"md-p\">" + paraLines.join("<br>") + "</p>");
+        paraLines = [];
+      }
+    }
+
+    function flushList() {
+      if (!listType || listItems.length === 0) return;
+      var itemsHtml = listItems.map(function (it) {
+        var valAttr = listType === "ol" && it.num ? " value=\"" + it.num + "\"" : "";
+        var subHtml = it.sub && it.sub.length
+          ? "<ul class=\"md-sublist\">" + it.sub.map(function (sb) { return "<li>" + sb + "</li>"; }).join("") + "</ul>"
+          : "";
+        return "<li" + valAttr + ">" + it.html + subHtml + "</li>";
+      }).join("");
+      htmlParts.push("<" + listType + " class=\"md-list\">" + itemsHtml + "</" + listType + ">");
+      listType = null;
+      listItems = [];
+    }
+
+    lines.forEach(function (line) {
+      var trimmed = line.trim();
+      if (!trimmed) {
+        flushPara();
+        flushList();
+        return;
+      }
+
+      var subBullet = listType === "ol" && listItems.length > 0 && /^\s{2,}-\s+(.*)$/.exec(line);
+      if (subBullet) {
+        listItems[listItems.length - 1].sub.push(formatInlineMarkdown(escapeHtml(subBullet[1])));
+        return;
+      }
+
+      var ulMatch = /^\s*-\s+(.*)$/.exec(line);
+      if (ulMatch) {
+        flushPara();
+        if (listType && listType !== "ul") flushList();
+        listType = "ul";
+        listItems.push({ html: formatInlineMarkdown(escapeHtml(ulMatch[1])), sub: [] });
+        return;
+      }
+
+      var olMatch = /^\s*(\d+)\.\s+(.*)$/.exec(line);
+      if (olMatch) {
+        flushPara();
+        if (listType && listType !== "ol") flushList();
+        listType = "ol";
+        listItems.push({
+          num: olMatch[1],
+          html: formatInlineMarkdown(escapeHtml(olMatch[2])),
+          sub: []
+        });
+        return;
+      }
+
+      flushList();
+      paraLines.push(formatInlineMarkdown(escapeHtml(line)));
+    });
+
+    flushPara();
+    flushList();
+
+    return restoreStash(htmlParts.join(""), s.stash);
+  }
+
+  function formatRichText(text) {
+    return linkGlossaryTerms(renderMarkdownBlocks(text));
+  }
+
+  var uiState = Object.assign(
+    {
+      mode: "notes",
+      activeSubject: subjects[0] ? subjects[0].id : "",
+      activeNoteId: "",
+      searchQuery: "",
+      searchScope: "all",
+      filterWeakOnly: false,
+      cheatMode: false,
+      viewMode: "auto",
+      leftOpen: true,
+      rightOpen: true
+    },
+    loadJson(UI_KEY, {})
+  );
+
+  var mastery = loadJson(MASTERY_KEY, {});
+
+  function persistUi() {
+    saveJson(UI_KEY, uiState);
+  }
+
+  function getSubjectById(id) {
+    return subjects.find(function (s) { return s.id === id; }) || null;
+  }
+
+  if (!getSubjectById(uiState.activeSubject)) {
+    uiState.activeSubject = subjects[0] ? subjects[0].id : "";
+    uiState.activeNoteId = "";
+  }
+
+  function getNotesForSubject(subjectId) {
+    return notes.filter(function (n) { return n.subjectId === subjectId; });
+  }
+
+  function getActiveNote() {
+    if (uiState.activeNoteId) {
+      var found = notes.find(function (n) {
+        return n.id === uiState.activeNoteId && n.subjectId === uiState.activeSubject;
+      });
+      if (found) return found;
+    }
+    var subjNotes = getNotesForSubject(uiState.activeSubject);
+    return subjNotes[0] || null;
+  }
+
+  // Элементы DOM
+  var workspaceEl = document.getElementById("workspace");
+  var subjectBarEl = document.getElementById("subject-bar");
+  var libraryContentEl = document.getElementById("library-content");
+  var tocContentEl = document.getElementById("toc-content");
+  var viewRootEl = document.getElementById("view-root");
+  var masteryStatsEl = document.getElementById("mastery-stats");
+  var searchInputEl = document.getElementById("search-input");
+  var searchScopeEl = document.getElementById("search-scope");
+  var clearSearchBtn = document.getElementById("btn-clear-search");
+  var cheatBtn = document.getElementById("btn-cheat-mode");
+  var filterWeakBtn = document.getElementById("btn-filter-weak");
+  var libPanelEl = document.getElementById("library-panel");
+  var tocPanelEl = document.getElementById("toc-panel");
+  var toggleLibBtn = document.getElementById("btn-toggle-library");
+  var toggleTocBtn = document.getElementById("btn-toggle-toc");
+
+  // Popover глоссария
+  var popoverEl = document.getElementById("glossary-popover");
+  var gpTitle = document.getElementById("gp-title");
+  var gpDef = document.getElementById("gp-def");
+  var gpFormula = document.getElementById("gp-formula");
+  var gpMeta = document.getElementById("gp-meta");
+  var gpClose = document.getElementById("gp-close");
+  var supportsNativePopover = Object.hasOwn(HTMLElement.prototype, "popover");
+
+  function hideGlossaryPopover() {
+    if (!popoverEl) return;
+    if (supportsNativePopover && popoverEl.matches(":popover-open")) {
+      popoverEl.hidePopover();
+    } else {
+      popoverEl.classList.remove(":popover-open");
+      popoverEl.hidden = true;
+    }
+  }
+
+  function showGlossaryPopover(termId, anchorEl) {
+    var entry = glossaryById[termId];
+    if (!entry || !popoverEl) return;
+
+    gpTitle.textContent = entry.term;
+    gpDef.innerHTML = entry.definition;
+    if (entry.formula) {
+      gpFormula.hidden = false;
+      gpFormula.innerHTML = entry.formula;
+    } else {
+      gpFormula.hidden = true;
+      gpFormula.innerHTML = "";
+    }
+    var subj = getSubjectById(entry.subjectId);
+    gpMeta.textContent = subj ? "Предмет: " + subj.name : "";
+
+    if (supportsNativePopover) {
+      if (!popoverEl.matches(":popover-open")) {
+        popoverEl.showPopover();
+      }
+    } else {
+      popoverEl.hidden = false;
+      popoverEl.classList.add(":popover-open");
+    }
+
+    var rect = anchorEl.getBoundingClientRect();
+    var popRect = popoverEl.getBoundingClientRect();
+    var left = Math.min(Math.max(12, rect.left), window.innerWidth - popRect.width - 12);
+    var top = rect.bottom + 8;
+    if (top + popRect.height > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - popRect.height - 8);
+    }
+    popoverEl.style.left = left + "px";
+    popoverEl.style.top = top + "px";
+    renderMath(popoverEl);
+  }
+
+  if (gpClose) {
+    gpClose.addEventListener("click", hideGlossaryPopover);
+  }
+
+  document.addEventListener("click", function (e) {
+    var termBtn = e.target.closest(".glossary-term");
+    if (termBtn) {
+      e.preventDefault();
+      showGlossaryPopover(termBtn.getAttribute("data-term-id"), termBtn);
+      return;
+    }
+    if (!supportsNativePopover && popoverEl && popoverEl.classList.contains(":popover-open")) {
+      if (!e.target.closest("#glossary-popover")) {
+        hideGlossaryPopover();
+      }
+    }
+  });
+
+  function applyLayoutFlags() {
+    document.documentElement.setAttribute("data-view-mode", uiState.viewMode);
+    document.body.classList.toggle("cheat-mode", Boolean(uiState.cheatMode));
+    cheatBtn.setAttribute("aria-pressed", String(Boolean(uiState.cheatMode)));
+    filterWeakBtn.setAttribute("aria-pressed", String(Boolean(uiState.filterWeakOnly)));
+
+    libPanelEl.classList.toggle("is-collapsed", !uiState.leftOpen);
+    tocPanelEl.classList.toggle("is-collapsed", !uiState.rightOpen);
+    workspaceEl.classList.toggle("is-left-collapsed", !uiState.leftOpen);
+    workspaceEl.classList.toggle("is-right-collapsed", !uiState.rightOpen);
+    toggleLibBtn.setAttribute("aria-expanded", String(uiState.leftOpen));
+    toggleTocBtn.setAttribute("aria-expanded", String(uiState.rightOpen));
+
+    document.querySelectorAll(".seg-btn").forEach(function (btn) {
+      var active = btn.getAttribute("data-view") === uiState.viewMode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+
+    document.querySelectorAll(".mode-tab").forEach(function (btn) {
+      var active = btn.getAttribute("data-mode") === uiState.mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  function renderSubjectsBar() {
+    subjectBarEl.innerHTML = "";
+    subjects.forEach(function (subj) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "subject-pill" + (subj.id === uiState.activeSubject ? " is-active" : "");
+      var readyCount = getNotesForSubject(subj.id).length;
+      var totalCount = (subj.discoveredSources || []).length;
+      btn.innerHTML =
+        "<span>" + escapeHtml(subj.name) + "</span>" +
+        "<span class=\"subject-count\">" + readyCount + "/" + totalCount + "</span>";
+      btn.addEventListener("click", function () {
+        uiState.activeSubject = subj.id;
+        var subjNotes = getNotesForSubject(subj.id);
+        uiState.activeNoteId = subjNotes[0] ? subjNotes[0].id : "";
+        persistUi();
+        renderAll();
+      });
+      subjectBarEl.appendChild(btn);
+    });
+  }
+
+  function renderLibrarySidebar() {
+    var subj = getSubjectById(uiState.activeSubject);
+    libraryContentEl.innerHTML = "";
+
+    var subjNotes = getNotesForSubject(uiState.activeSubject);
+    var lbl1 = document.createElement("div");
+    lbl1.className = "lib-section-label";
+    lbl1.textContent = "Готовые конспекты";
+    libraryContentEl.appendChild(lbl1);
+
+    if (subjNotes.length === 0) {
+      var p = document.createElement("p");
+      p.className = "lib-item-sub";
+      p.textContent = "Пока нет разобранных карточек для этого предмета.";
+      libraryContentEl.appendChild(p);
+    } else {
+      var activeNote = getActiveNote();
+      subjNotes.forEach(function (n) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lib-item" + (activeNote && activeNote.id === n.id ? " is-active" : "");
+        btn.innerHTML =
+          "<span>" + formatTitleHtml(n.title) + "</span>" +
+          "<span class=\"lib-item-sub\">Карточек: " + (n.cards ? n.cards.length : 0) + "</span>";
+        btn.addEventListener("click", function () {
+          uiState.mode = "notes";
+          uiState.activeNoteId = n.id;
+          persistUi();
+          renderAll();
+        });
+        libraryContentEl.appendChild(btn);
+      });
+    }
+
+    if (subj && Array.isArray(subj.discoveredSources)) {
+      var lbl2 = document.createElement("div");
+      lbl2.className = "lib-section-label";
+      lbl2.textContent = "Исходные файлы (" + subj.folder + ")";
+      libraryContentEl.appendChild(lbl2);
+
+      subj.discoveredSources.forEach(function (src) {
+        var row = document.createElement("div");
+        row.className = "source-item";
+        row.innerHTML =
+          "<strong>" + escapeHtml(src.title) + "</strong>" +
+          "<span class=\"source-path\">" + escapeHtml(src.path) + "</span>";
+        libraryContentEl.appendChild(row);
+      });
+    }
+    renderMath(libraryContentEl);
+  }
+
+  function updateMasteryStats(cards) {
+    var counts = { red: 0, yellow: 0, green: 0, unmarked: 0 };
+    (cards || []).forEach(function (c) {
+      var lv = mastery[c.id];
+      if (lv === "red" || lv === "yellow" || lv === "green") counts[lv] += 1;
+      else counts.unmarked += 1;
+    });
+    masteryStatsEl.innerHTML =
+      "<span class=\"stat-chip\">🔴 Не понял: <strong>" + counts.red + "</strong></span>" +
+      "<span class=\"stat-chip\">🟡 Путаюсь: <strong>" + counts.yellow + "</strong></span>" +
+      "<span class=\"stat-chip\">🟢 Уверенно: <strong>" + counts.green + "</strong></span>" +
+      "<span class=\"stat-chip\">⚪ Без отметки: <strong>" + counts.unmarked + "</strong></span>";
+  }
+
+  function renderToc(cards) {
+    tocContentEl.innerHTML = "";
+    if (!cards || cards.length === 0) {
+      tocContentEl.innerHTML = "<p class=\"lib-item-sub\">Открой конспект, чтобы видеть список карточек.</p>";
+      return;
+    }
+    var ul = document.createElement("ul");
+    ul.className = "toc-list";
+    cards.forEach(function (c, idx) {
+      var li = document.createElement("li");
+      var lv = mastery[c.id] || "";
+      var dotCls = lv ? " toc-dot--" + lv : "";
+      li.innerHTML =
+        "<a class=\"toc-link\" href=\"#" + escapeHtml(c.id) + "\">" +
+        "<span class=\"toc-dot" + dotCls + "\" aria-hidden=\"true\"></span>" +
+        "<span>" + (idx + 1) + ". " + formatTitleHtml(c.title) + "</span>" +
+        "</a>";
+      ul.appendChild(li);
+    });
+    tocContentEl.appendChild(ul);
+    renderMath(tocContentEl);
+  }
+
+  function buildStepsBlock(steps, labelText, startCollapsed) {
+    var wrap = document.createElement("div");
+    var revealed = 0;
+
+    var controls = document.createElement("div");
+    controls.className = "steps-controls";
+    var btnNext = document.createElement("button");
+    btnNext.type = "button";
+    btnNext.className = "step-btn";
+    var btnAll = document.createElement("button");
+    btnAll.type = "button";
+    btnAll.className = "step-btn";
+    var btnReset = document.createElement("button");
+    btnReset.type = "button";
+    btnReset.className = "step-btn";
+    btnReset.textContent = "Скрыть шаги";
+
+    controls.appendChild(btnNext);
+    controls.appendChild(btnAll);
+    controls.appendChild(btnReset);
+
+    var list = document.createElement("div");
+    list.className = "steps-list";
+
+    var itemEls = steps.map(function (st, idx) {
+      var item = document.createElement("div");
+      item.className = "step-item";
+      item.innerHTML =
+        "<div class=\"step-action\">Шаг " + (idx + 1) + ". " + formatRichText(st.action) + "</div>" +
+        "<div class=\"step-why\"><strong>Почему:</strong> " + formatRichText(st.why) + "</div>";
+      list.appendChild(item);
+      return item;
+    });
+
+    function sync() {
+      itemEls.forEach(function (el, idx) {
+        el.hidden = idx >= revealed;
+      });
+      if (revealed >= steps.length) {
+        btnNext.textContent = "Все шаги открыты (" + steps.length + "/" + steps.length + ")";
+        btnNext.disabled = true;
+      } else {
+        btnNext.textContent = "Показать шаг " + (revealed + 1) + " из " + steps.length;
+        btnNext.disabled = false;
+      }
+      btnAll.textContent = "Показать все шаги";
+      btnAll.disabled = revealed >= steps.length;
+      btnReset.disabled = revealed === 0;
+    }
+
+    btnNext.addEventListener("click", function () {
+      if (revealed < steps.length) revealed += 1;
+      sync();
+    });
+    btnAll.addEventListener("click", function () {
+      revealed = steps.length;
+      sync();
+    });
+    btnReset.addEventListener("click", function () {
+      revealed = 0;
+      sync();
+    });
+
+    sync();
+
+    if (startCollapsed) {
+      var det = document.createElement("details");
+      det.className = "spoiler";
+      var sum = document.createElement("summary");
+      sum.textContent = labelText;
+      var body = document.createElement("div");
+      body.className = "spoiler-body";
+      body.appendChild(controls);
+      body.appendChild(list);
+      det.appendChild(sum);
+      det.appendChild(body);
+      wrap.appendChild(det);
+    } else {
+      wrap.appendChild(controls);
+      wrap.appendChild(list);
+    }
+    return wrap;
+  }
+
+  function renderStudyCard(card, note) {
+    var art = document.createElement("article");
+    art.className = "study-card";
+    art.id = card.id;
+    art.setAttribute("data-kind", card.kind || "definition");
+
+    var meta = KIND_META[card.kind] || KIND_META.definition;
+
+    var head = document.createElement("div");
+    head.className = "card-head";
+
+    var titleWrap = document.createElement("div");
+    titleWrap.className = "card-title-wrap";
+    titleWrap.innerHTML =
+      "<span class=\"kind-tag\"><span aria-hidden=\"true\">" + meta.icon + "</span><span>" + escapeHtml(meta.label) + "</span></span>" +
+      "<h2 class=\"card-title\">" + formatTitleHtml(card.title) + "</h2>";
+
+    var tl = document.createElement("div");
+    tl.className = "traffic-light";
+    tl.setAttribute("role", "group");
+    tl.setAttribute("aria-label", "Оценка понимания");
+    [
+      { level: "red", icon: "🔴", label: "Не понял" },
+      { level: "yellow", icon: "🟡", label: "Путаюсь" },
+      { level: "green", icon: "🟢", label: "Уверенно" }
+    ].forEach(function (opt) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tl-btn";
+      b.setAttribute("data-level", opt.level);
+      b.setAttribute("aria-pressed", String(mastery[card.id] === opt.level));
+      b.innerHTML = "<span aria-hidden=\"true\">" + opt.icon + "</span><span>" + opt.label + "</span>";
+      b.addEventListener("click", function () {
+        if (mastery[card.id] === opt.level) delete mastery[card.id];
+        else mastery[card.id] = opt.level;
+        saveJson(MASTERY_KEY, mastery);
+        renderAll();
+      });
+      tl.appendChild(b);
+    });
+
+    head.appendChild(titleWrap);
+    head.appendChild(tl);
+    art.appendChild(head);
+
+    // Слой 1: Prereqs
+    if (Array.isArray(card.prereqs) && card.prereqs.length > 0) {
+      var l1 = document.createElement("section");
+      l1.className = "card-layer layer-prereqs";
+      var itemsHtml = card.prereqs.map(function (p) {
+        var txt = typeof p === "string" ? p : p.text;
+        return "<li>" + formatRichText(txt) + "</li>";
+      }).join("");
+      l1.innerHTML = "<div class=\"layer-label\">1. На чём это стоит</div><ul class=\"prereq-list\">" + itemsHtml + "</ul>";
+      art.appendChild(l1);
+    }
+
+    // Слой 2: Intuition
+    if (card.intuition) {
+      var l2 = document.createElement("section");
+      l2.className = "card-layer layer-intuition";
+      l2.innerHTML = "<div class=\"layer-label\">2. Суть и интуиция</div><div>" + formatRichText(card.intuition) + "</div>";
+      art.appendChild(l2);
+    }
+
+    // Слой 3: Visual
+    if (card.visual && window.STUDY_VISUALS) {
+      var l3 = document.createElement("section");
+      l3.className = "card-layer layer-visual";
+      l3.innerHTML = "<div class=\"layer-label\">3. Иллюстрация</div>";
+      l3.appendChild(window.STUDY_VISUALS.renderVisualBlock(card.visual));
+      art.appendChild(l3);
+    }
+
+    // Слой 4: Formal + Symbol Legend
+    var l4 = document.createElement("section");
+    l4.className = "card-layer layer-formal";
+    var legendHtml = (card.symbolLegend || []).map(function (item) {
+      return (
+        "<div class=\"legend-row\">" +
+        "<dt class=\"legend-sym\">" + escapeHtml(item.symbol) + "</dt>" +
+        "<dd class=\"legend-mean\">" + formatRichText(item.meaning) + "</dd>" +
+        "</div>"
+      );
+    }).join("");
+    l4.innerHTML =
+      "<div class=\"layer-label\">4. Строгая формулировка и легенда</div>" +
+      "<div>" + formatRichText(card.formal) + "</div>" +
+      (legendHtml ? "<dl class=\"legend-list\">" + legendHtml + "</dl>" : "");
+
+    if (Array.isArray(card.proofSteps) && card.proofSteps.length > 0) {
+      l4.appendChild(buildStepsBlock(card.proofSteps, "Доказательство (пошагово)", true));
+    }
+    art.appendChild(l4);
+
+    // Слой 5: Worked Example + Action/Why steps
+    if (card.workedExample || (card.steps && card.steps.length > 0)) {
+      var l5 = document.createElement("section");
+      l5.className = "card-layer layer-example";
+      var exTitle = (card.workedExample && card.workedExample.title) || "Разбор на конкретных числах";
+      var exProb = typeof card.workedExample === "string"
+        ? card.workedExample
+        : (card.workedExample && card.workedExample.problem) || "";
+      l5.innerHTML =
+        "<div class=\"layer-label\">5. " + formatTitleHtml(exTitle) + "</div>" +
+        "<div>" + formatRichText(exProb) + "</div>";
+      if (Array.isArray(card.steps) && card.steps.length > 0) {
+        l5.appendChild(buildStepsBlock(card.steps, "Пошаговый разбор", false));
+      }
+      if (card.workedExample && card.workedExample.answer) {
+        var ans = document.createElement("p");
+        ans.innerHTML = "<strong>Итоговый ответ:</strong> " + formatRichText(card.workedExample.answer);
+        l5.appendChild(ans);
+      }
+      art.appendChild(l5);
+    }
+
+    // Слой 6: Traps + SelfCheck
+    if (Array.isArray(card.traps) && card.traps.length > 0) {
+      var l6t = document.createElement("section");
+      l6t.className = "card-layer layer-traps";
+      var trapsHtml = card.traps.map(function (t) {
+        if (typeof t === "string") return "<div class=\"trap-entry\">" + formatRichText(t) + "</div>";
+        return (
+          "<div class=\"trap-entry\">" +
+          (t.title ? "<strong>" + formatTitleHtml(t.title) + ":</strong> " : "") +
+          formatRichText(t.detail || t.text || "") +
+          "</div>"
+        );
+      }).join("");
+      l6t.innerHTML = "<div class=\"layer-label\">6. Ловушки и частые ошибки</div>" + trapsHtml;
+      art.appendChild(l6t);
+    }
+
+    if (card.selfCheck && card.selfCheck.question) {
+      var l6s = document.createElement("section");
+      l6s.className = "card-layer layer-selfcheck";
+      l6s.innerHTML =
+        "<div class=\"layer-label\">Микро-проверка</div>" +
+        "<div>" + formatRichText(card.selfCheck.question) + "</div>" +
+        "<details class=\"spoiler\"><summary>Показать ответ для самопроверки</summary>" +
+        "<div class=\"spoiler-body\"><p>" + formatRichText(card.selfCheck.answer) + "</p></div></details>";
+      art.appendChild(l6s);
+    }
+
+    return art;
+  }
+
+  function cardMatchesQuery(card, note, q) {
+    var hay = [
+      note.title,
+      card.title,
+      card.intuition,
+      card.formal,
+      card.workedExample && card.workedExample.problem,
+      (card.traps || []).map(function (t) { return typeof t === "string" ? t : (t.title + " " + t.detail); }).join(" ")
+    ].join(" ").toLowerCase();
+    return hay.indexOf(q) !== -1;
+  }
+
+  function renderNotesView() {
+    var q = uiState.searchQuery.trim().toLowerCase();
+    var activeNote = getActiveNote();
+
+    // Глобальный поиск или поиск по предмету, если пользователь ввёл запрос
+    if (q && uiState.searchScope !== "note") {
+      var targetNotes = uiState.searchScope === "subject"
+        ? getNotesForSubject(uiState.activeSubject)
+        : notes;
+
+      var matchedPairs = [];
+      targetNotes.forEach(function (n) {
+        (n.cards || []).forEach(function (c) {
+          if (cardMatchesQuery(c, n, q)) {
+            if (!uiState.filterWeakOnly || mastery[c.id] === "red" || mastery[c.id] === "yellow") {
+              matchedPairs.push({ note: n, card: c });
+            }
+          }
+        });
+      });
+
+      viewRootEl.innerHTML =
+        "<header class=\"note-header\"><h1>Результаты поиска: «" + escapeHtml(uiState.searchQuery) + "»</h1>" +
+        "<p class=\"note-summary\">Найдено карточек: " + matchedPairs.length + "</p></header>";
+
+      updateMasteryStats(matchedPairs.map(function (p) { return p.card; }));
+      renderToc(matchedPairs.map(function (p) { return p.card; }));
+
+      if (matchedPairs.length === 0) {
+        var emptySearch = document.createElement("div");
+        emptySearch.className = "panel-card";
+        emptySearch.innerHTML = "<p>По запросу ничего не найдено среди загруженных конспектов. Проверь найденные исходные файлы в библиотеке слева.</p>";
+        viewRootEl.appendChild(emptySearch);
+      } else {
+        matchedPairs.forEach(function (p) {
+          viewRootEl.appendChild(renderStudyCard(p.card, p.note));
+        });
+      }
+      renderMath(viewRootEl);
+      return;
+    }
+
+    if (!activeNote) {
+      var subj = getSubjectById(uiState.activeSubject);
+      updateMasteryStats([]);
+      renderToc([]);
+      viewRootEl.innerHTML = "";
+
+      var dash = document.createElement("div");
+      dash.className = "note-header";
+      dash.innerHTML =
+        "<h1>" + escapeHtml(subj ? subj.fullName : "Study Hub") + "</h1>" +
+        "<p class=\"note-summary\">" + escapeHtml(subj ? subj.description : "") + "</p>" +
+        "<div class=\"source-badges\"><span class=\"source-badge\">Папка: " + escapeHtml(subj ? subj.folder : "") + "</span>" +
+        (subj && subj.lecturer ? "<span class=\"source-badge\">Лектор: " + escapeHtml(subj.lecturer) + "</span>" : "") +
+        "</div>";
+      viewRootEl.appendChild(dash);
+
+      var card = document.createElement("section");
+      card.className = "panel-card";
+      var rowsHtml = ((subj && subj.discoveredSources) || []).map(function (src) {
+        return (
+          "<div class=\"source-row\">" +
+          "<strong>" + escapeHtml(src.title) + "</strong>" +
+          "<code>" + escapeHtml(src.path) + "</code>" +
+          "</div>"
+        );
+      }).join("");
+      card.innerHTML =
+        "<h2>Оболочка готова — ждём первый эталонный конспект</h2>" +
+        "<p>По правилам проекта сначала мы выбираем <strong>одну лекцию</strong> (рекомендуется по Линалу), " +
+        "разбираем её по 6-слойному стандарту с SVG-иллюстрациями и прогоняем через <code>validate_note.py</code>.</p>" +
+        "<div class=\"source-grid\">" + rowsHtml + "</div>";
+      viewRootEl.appendChild(card);
+      return;
+    }
+
+    var allCards = activeNote.cards || [];
+    updateMasteryStats(allCards);
+
+    var visibleCards = allCards.filter(function (c) {
+      if (uiState.filterWeakOnly && mastery[c.id] !== "red" && mastery[c.id] !== "yellow") {
+        return false;
+      }
+      if (q && !cardMatchesQuery(c, activeNote, q)) {
+        return false;
+      }
+      return true;
+    });
+
+    renderToc(visibleCards);
+    viewRootEl.innerHTML = "";
+
+    var hdr = document.createElement("header");
+    hdr.className = "note-header";
+    var srcHtml = (activeNote.sources || []).map(function (s) {
+      return "<span class=\"source-badge\">Источник: " + escapeHtml(s) + "</span>";
+    }).join("");
+    hdr.innerHTML =
+      "<h1>" + formatTitleHtml(activeNote.title) + "</h1>" +
+      "<p class=\"note-summary\">" + formatTitleHtml(activeNote.summary || "") + "</p>" +
+      "<div class=\"source-badges\">" + srcHtml + "</div>";
+    viewRootEl.appendChild(hdr);
+
+    if (visibleCards.length === 0) {
+      var noCards = document.createElement("div");
+      noCards.className = "panel-card";
+      noCards.innerHTML = "<p>Нет карточек, подходящих под фильтр «Только 🔴 и 🟡» или поисковый запрос.</p>";
+      viewRootEl.appendChild(noCards);
+    } else {
+      visibleCards.forEach(function (c) {
+        viewRootEl.appendChild(renderStudyCard(c, activeNote));
+      });
+    }
+
+    renderMath(viewRootEl);
+  }
+
+  function renderReferenceView() {
+    var q = uiState.searchQuery.trim().toLowerCase();
+    var isGlobalSearch = Boolean(q) && uiState.searchScope === "all";
+    var subj = getSubjectById(uiState.activeSubject);
+    viewRootEl.innerHTML =
+      "<header class=\"note-header\">" +
+      "<h1>Справочник" + (!isGlobalSearch && subj ? " — " + escapeHtml(subj.name) : "") + "</h1>" +
+      "<p class=\"note-summary\">Свод определений, теорем, алгоритмов и терминов" +
+      (isGlobalSearch ? " по всему сайту" : (subj ? " по предмету «" + escapeHtml(subj.fullName) + "»" : "")) +
+      ".</p></header>";
+
+    var refCards = [];
+    notes.forEach(function (n) {
+      if (!isGlobalSearch && n.subjectId !== uiState.activeSubject) return;
+      (n.cards || []).forEach(function (c) {
+        if (c.kind === "definition" || c.kind === "theorem" || c.kind === "algorithm") {
+          if (!q || cardMatchesQuery(c, n, q)) {
+            refCards.push({ note: n, card: c });
+          }
+        }
+      });
+    });
+
+    updateMasteryStats(refCards.map(function (p) { return p.card; }));
+    renderToc(refCards.map(function (p) { return p.card; }));
+
+    if (refCards.length > 0) {
+      refCards.forEach(function (p) {
+        var box = document.createElement("article");
+        box.className = "study-card";
+        box.id = p.card.id;
+        box.setAttribute("data-kind", p.card.kind);
+        var meta = KIND_META[p.card.kind] || KIND_META.definition;
+        box.innerHTML =
+          "<div class=\"card-head\"><div class=\"card-title-wrap\">" +
+          "<span class=\"kind-tag\">" + meta.icon + " " + escapeHtml(meta.label) + " • " + formatTitleHtml(p.note.title) + "</span>" +
+          "<h2 class=\"card-title\">" + formatTitleHtml(p.card.title) + "</h2></div></div>" +
+          "<div class=\"card-layer layer-formal\">" + formatRichText(p.card.formal) + "</div>";
+        viewRootEl.appendChild(box);
+      });
+    } else if (!q) {
+      var noRef = document.createElement("div");
+      noRef.className = "panel-card";
+      noRef.innerHTML =
+        "<h2>Карточки определений и теорем ещё не добавлены</h2>" +
+        "<p>Когда по предмету <strong>" + escapeHtml(subj ? subj.name : "") + "</strong> появятся разобранные лекции, все их определения, теоремы и алгоритмы соберутся здесь автоматически.</p>";
+      viewRootEl.appendChild(noRef);
+    }
+
+    var termsSection = document.createElement("section");
+    termsSection.className = "panel-card";
+    termsSection.innerHTML = "<h2>Глоссарий терминов" + (!isGlobalSearch && subj ? " (" + escapeHtml(subj.name) + ")" : "") + "</h2>";
+    var filteredTerms = glossary.filter(function (g) {
+      if (!isGlobalSearch && g.subjectId !== uiState.activeSubject) return false;
+      if (!q) return true;
+      return (g.term + " " + g.definition).toLowerCase().indexOf(q) !== -1;
+    });
+
+    if (filteredTerms.length === 0) {
+      termsSection.innerHTML += "<p class=\"lib-item-sub\">" +
+        (q ? "По запросу терминов не найдено." : "Термины по этому предмету ещё не добавлены.") +
+        "</p>";
+    } else {
+      filteredTerms.forEach(function (g) {
+        var item = document.createElement("div");
+        item.className = "card-layer layer-prereqs";
+        var s = getSubjectById(g.subjectId);
+        item.innerHTML =
+          "<div class=\"layer-label\">" + escapeHtml(g.term) + (s ? " (" + escapeHtml(s.name) + ")" : "") + "</div>" +
+          "<p>" + g.definition + "</p>" +
+          (g.formula ? "<div class=\"gp-formula\">" + g.formula + "</div>" : "");
+        termsSection.appendChild(item);
+      });
+    }
+    viewRootEl.appendChild(termsSection);
+    renderMath(viewRootEl);
+  }
+
+  function renderAll() {
+    applyLayoutFlags();
+    renderSubjectsBar();
+    renderLibrarySidebar();
+
+    if (uiState.mode === "notes") {
+      renderNotesView();
+    } else if (uiState.mode === "reference") {
+      renderReferenceView();
+    } else if (uiState.mode === "practice" && window.STUDY_PRACTICE) {
+      updateMasteryStats([]);
+      renderToc([]);
+      window.STUDY_PRACTICE.renderPracticeView(viewRootEl, {
+        activeSubject: uiState.activeSubject,
+        searchQuery: uiState.searchQuery.trim(),
+        searchScope: uiState.searchScope,
+        getSubjectById: getSubjectById,
+        escapeHtml: escapeHtml,
+        formatTitleHtml: formatTitleHtml,
+        formatRichText: formatRichText,
+        renderMath: renderMath
+      });
+      renderMath(viewRootEl);
+    }
+  }
+
+  // Слушатели верхней панели
+  document.querySelectorAll(".mode-tab").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      uiState.mode = btn.getAttribute("data-mode");
+      persistUi();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll(".seg-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      uiState.viewMode = btn.getAttribute("data-view");
+      persistUi();
+      applyLayoutFlags();
+    });
+  });
+
+  cheatBtn.addEventListener("click", function () {
+    uiState.cheatMode = !uiState.cheatMode;
+    persistUi();
+    applyLayoutFlags();
+  });
+
+  filterWeakBtn.addEventListener("click", function () {
+    uiState.filterWeakOnly = !uiState.filterWeakOnly;
+    persistUi();
+    renderAll();
+  });
+
+  toggleLibBtn.addEventListener("click", function () {
+    uiState.leftOpen = !uiState.leftOpen;
+    persistUi();
+    applyLayoutFlags();
+  });
+
+  toggleTocBtn.addEventListener("click", function () {
+    uiState.rightOpen = !uiState.rightOpen;
+    persistUi();
+    applyLayoutFlags();
+  });
+
+  document.querySelectorAll("[data-close-sidebar]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var side = btn.getAttribute("data-close-sidebar");
+      if (side === "left") uiState.leftOpen = false;
+      if (side === "right") uiState.rightOpen = false;
+      persistUi();
+      applyLayoutFlags();
+    });
+  });
+
+  searchInputEl.value = uiState.searchQuery;
+  searchScopeEl.value = uiState.searchScope;
+  clearSearchBtn.hidden = !uiState.searchQuery;
+
+  searchInputEl.addEventListener("input", function () {
+    uiState.searchQuery = searchInputEl.value;
+    clearSearchBtn.hidden = !uiState.searchQuery;
+    persistUi();
+    renderAll();
+  });
+
+  searchScopeEl.addEventListener("change", function () {
+    uiState.searchScope = searchScopeEl.value;
+    persistUi();
+    renderAll();
+  });
+
+  clearSearchBtn.addEventListener("click", function () {
+    uiState.searchQuery = "";
+    searchInputEl.value = "";
+    clearSearchBtn.hidden = true;
+    persistUi();
+    renderAll();
+  });
+
+  document.getElementById("brand-home").addEventListener("click", function (e) {
+    e.preventDefault();
+    uiState.mode = "notes";
+    persistUi();
+    renderAll();
+  });
+
+  /* ===== Тема: 🌙 Тёмная / ☀️ Бумага ===== */
+  var THEME_KEY = "study-hub-theme";
+
+  function applyTheme(theme) {
+    var paper = theme === "paper";
+    if (paper) {
+      document.documentElement.setAttribute("data-theme", "paper");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", paper ? "#F6F4EE" : "#10131b");
+    var btn = document.getElementById("btn-theme");
+    var label = document.getElementById("theme-label");
+    if (label) label.textContent = paper ? "☀️ Бумага" : "🌙 Тёмная";
+    if (btn) btn.setAttribute("aria-pressed", paper ? "true" : "false");
+  }
+
+  function initTheme() {
+    var saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch (_) {}
+    applyTheme(saved === "paper" ? "paper" : "dark");
+    var btn = document.getElementById("btn-theme");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-theme") === "paper" ? "dark" : "paper";
+      applyTheme(next);
+      try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
+    });
+  }
+
+  initTheme();
+  document.addEventListener("DOMContentLoaded", renderAll);
+  if (document.readyState !== "loading") {
+    renderAll();
+  }
+})();

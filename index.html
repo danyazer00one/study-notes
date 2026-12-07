@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru" data-view-mode="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#10131b">
+  <meta name="color-scheme" content="dark light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Study Hub">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310131b'/%3E%3Ctext x='32' y='46' font-size='40' font-family='Georgia,serif' text-anchor='middle' fill='%2360A5FA'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2310131b'/%3E%3Ctext x='32' y='46' font-size='40' font-family='Georgia,serif' text-anchor='middle' fill='%2360A5FA'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
+  <script>
+    /* Тема применяется до отрисовки, чтобы не было вспышки */
+    (function () {
+      try {
+        var t = localStorage.getItem("study-hub-theme");
+        if (t === "paper") {
+          document.documentElement.setAttribute("data-theme", "paper");
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#F6F4EE");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <title>Study Hub — Справочник конспектов</title>
+
+  <!-- KaTeX (для рендера LaTeX по file:// без сборки) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand-group">
+          <button type="button" class="icon-btn" id="btn-toggle-library" aria-expanded="true" aria-controls="library-panel" title="Библиотека">
+            <span aria-hidden="true">☰</span>
+            <span class="btn-label">Библиотека</span>
+          </button>
+          <a href="#top" class="brand" id="brand-home">
+            <span class="brand-mark" aria-hidden="true">∑</span>
+            <span class="brand-title">Study Hub</span>
+          </a>
+        </div>
+
+        <nav class="mode-tabs" aria-label="Режимы работы">
+          <button type="button" class="mode-tab is-active" data-mode="notes" aria-pressed="true">Конспекты</button>
+          <button type="button" class="mode-tab" data-mode="reference" aria-pressed="false">Справочник</button>
+          <button type="button" class="mode-tab" data-mode="practice" aria-pressed="false">Контрольные</button>
+        </nav>
+
+        <div class="topbar-controls">
+          <button type="button" class="pill-btn theme-toggle" id="btn-theme" aria-pressed="false" title="Переключить тему">
+            <span id="theme-label">🌙 Тёмная</span>
+          </button>
+
+          <button type="button" class="pill-btn" id="btn-cheat-mode" aria-pressed="false" title="Оставить только определения, теоремы и алгоритмы">
+            <span aria-hidden="true">⚡</span>
+            <span>Шпаргалка</span>
+          </button>
+
+          <div class="segmented" role="group" aria-label="Режим отображения">
+            <button type="button" class="seg-btn is-active" data-view="auto" aria-pressed="true">Авто</button>
+            <button type="button" class="seg-btn" data-view="desktop" aria-pressed="false">ПК</button>
+            <button type="button" class="seg-btn" data-view="mobile" aria-pressed="false">Телефон</button>
+          </div>
+
+          <button type="button" class="icon-btn" id="btn-toggle-toc" aria-expanded="true" aria-controls="toc-panel" title="Содержание страницы">
+            <span class="btn-label">Содержание</span>
+            <span aria-hidden="true">▤</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-row topbar-row--sub">
+        <nav class="subject-bar" id="subject-bar" aria-label="Предметы"></nav>
+
+        <search class="search-box">
+          <label class="visually-hidden" for="search-scope">Область поиска</label>
+          <select id="search-scope" class="search-scope">
+            <option value="all">По всему сайту</option>
+            <option value="subject">По предмету</option>
+            <option value="note">В конспекте</option>
+          </select>
+          <label class="visually-hidden" for="search-input">Поиск по материалам</label>
+          <input type="search" id="search-input" class="search-input" placeholder="Поиск: теорема, термин, ловушка, матрица…">
+          <button type="button" class="clear-search-btn" id="btn-clear-search" hidden aria-label="Очистить поиск">✕</button>
+        </search>
+      </div>
+    </header>
+
+    <div class="workspace" id="workspace">
+      <aside class="sidebar sidebar--left" id="library-panel" aria-label="Библиотека конспектов">
+        <div class="sidebar-header">
+          <h2 class="sidebar-title">Библиотека</h2>
+          <button type="button" class="sidebar-close" data-close-sidebar="left" aria-label="Свернуть библиотеку">✕</button>
+        </div>
+        <div class="sidebar-body" id="library-content"></div>
+      </aside>
+
+      <main class="main-content" id="main-content" tabindex="-1">
+        <div class="content-toolbar" id="content-toolbar">
+          <div class="mastery-stats" id="mastery-stats" aria-live="polite"></div>
+          <div class="toolbar-actions">
+            <button type="button" class="pill-btn" id="btn-filter-weak" aria-pressed="false">
+              <span aria-hidden="true">🔴🟡</span>
+              <span>Только 🔴 и 🟡</span>
+            </button>
+          </div>
+        </div>
+        <div class="note-stream" id="view-root"></div>
+      </main>
+
+      <aside class="sidebar sidebar--right" id="toc-panel" aria-label="Содержание страницы">
+        <div class="sidebar-header">
+          <h2 class="sidebar-title">На странице</h2>
+          <button type="button" class="sidebar-close" data-close-sidebar="right" aria-label="Свернуть содержание">✕</button>
+        </div>
+        <div class="sidebar-body" id="toc-content"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Всплывающая мини-карточка глоссария -->
+  <div id="glossary-popover" popover="auto" class="glossary-popover" role="dialog" aria-labelledby="gp-title">
+    <div class="gp-header">
+      <strong class="gp-title" id="gp-title"></strong>
+      <button type="button" class="gp-close" id="gp-close" aria-label="Закрыть подсказку">✕</button>
+    </div>
+    <p class="gp-def" id="gp-def"></p>
+    <div class="gp-formula" id="gp-formula" hidden></div>
+    <div class="gp-meta" id="gp-meta"></div>
+  </div>
+
+  <!-- Классические скрипты для работы по file:// без CORS -->
+  <script src="data/subjects.js"></script>
+  <script src="data/glossary.js"></script>
+  <script src="data/practice-bank.js"></script>
+  <!-- Конспекты лекций подключаются сюда: <script src="data/notes/linalg-01.js"></script> -->
+  <script src="data/notes/linalg-07.js"></script>
+  <script src="visuals.js"></script>
+  <script src="practice.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

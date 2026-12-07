@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""
+Валидатор качества конспектов для study-hub/.
+Запуск:
+    py study-hub/validate_note.py <путь_к_файлу.js>
+    python study-hub/validate_note.py <путь_к_файлу.js>
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+ALLOWED_KINDS = {"definition", "theorem", "intuition", "trap", "algorithm", "proof"}
+ALLOWED_VISUAL_TYPES = {"svg", "matrix", "interactive", "html"}
+
+BANNED_PATTERNS = [
+    (r"\bочевидн(?:о|ость|ый|ая|ое|ые|ых|ым|ыми|ом)\b", "очевидно"),
+    (r"\bлегко\s+видеть\b", "легко видеть"),
+    (r"\bлегко\s+заметить\b", "легко заметить"),
+    (r"\bнетрудно\s+заметить\b", "нетрудно заметить"),
+    (r"\bтривиально\b", "тривиально"),
+    (r"\bкак\s+известно\b", "как известно"),
+    (r"\bпропустим\s+выкладки\b", "пропустим выкладки"),
+    (r"\bоткуда\s+ясно\b", "откуда ясно"),
+]
+
+VISUAL_TOPIC_RE = re.compile(
+    r"(матриц|вектор|геометр|плоскост|прям(?:ая|ой|ую|ые|ых)|базис|минор|ранг|"
+    r"гаусс|граф|дерев|остов|график|предел|окрестност|подпространств|проекци|"
+    r"определител|детерминант|фср|слу)",
+    re.IGNORECASE,
+)
+
+
+def is_non_empty_str(val) -> bool:
+    return isinstance(val, str) and len(val.strip()) > 0
+
+
+def scan_banned_phrases(raw_text: str) -> list[str]:
+    errors = []
+    lines = raw_text.splitlines()
+    for line_no, line in enumerate(lines, start=1):
+        for pattern, label in BANNED_PATTERNS:
+            for match in re.finditer(pattern, line, flags=re.IGNORECASE):
+                errors.append(
+                    f"Строка {line_no}: запрещённая ленивая фраза «{match.group(0)}» (бан: «{label}»)."
+                )
+    return errors
+
+
+def parse_notes_with_node(file_path: Path) -> tuple[list, str | None]:
+    node_exe = shutil.which("node")
+    if not node_exe:
+        return [], "node_not_found"
+
+    js_runner = r"""
+const fs = require('fs');
+const vm = require('vm');
+const filePath = process.argv[1];
+const code = fs.readFileSync(filePath, 'utf8');
+const sandbox = {
+  window: { STUDY_NOTES: [], STUDY_GLOSSARY: [], PRACTICE_BANK: [] },
+  console: { log: () => {}, warn: () => {}, error: () => {} }
+};
+sandbox.globalThis = sandbox;
+sandbox.self = sandbox;
+try {
+  vm.runInNewContext(code, sandbox, { filename: filePath, timeout: 3000 });
+  if (!Array.isArray(sandbox.window.STUDY_NOTES)) {
+    process.stderr.write('window.STUDY_NOTES должен быть массивом.');
+    process.exit(2);
+  }
+  process.stdout.write(JSON.stringify(sandbox.window.STUDY_NOTES));
+} catch (err) {
+  process.stderr.write(String(err && err.stack ? err.stack : err));
+  process.exit(3);
+}
+"""
+    proc = subprocess.run(
+        [node_exe, "-e", js_runner, str(file_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if proc.returncode != 0:
+        return [], f"Ошибка JS-синтаксиса или выполнения:\n{proc.stderr.strip()}"
+
+    try:
+        data = json.loads(proc.stdout)
+        return data, None
+    except json.JSONDecodeError as exc:
+        return [], f"Не удалось сериализовать разобранные данные конспекта: {exc}"
+
+
+def parse_notes_fallback_python(raw_text: str) -> tuple[list, str | None]:
+    m = re.search(r"window\.STUDY_NOTES\.push\s*\(\s*(\{.*\})\s*\)\s*;?", raw_text, flags=re.DOTALL)
+    if not m:
+        return [], "Не найдена конструкция window.STUDY_NOTES.push({...})."
+    try:
+        note = json.loads(m.group(1))
+        return [note], None
+    except json.JSONDecodeError as exc:
+        return [], (
+            f"Node.js не найден, а Python JSON-парсер не смог разобрать JS-объект ({exc}). "
+            "Установите Node.js или используйте валидный JSON внутри push()."
+        )
+
+
+def validate_visual_obj(visual, context: str, require_caption: bool) -> list[str]:
+    errs = []
+    if not isinstance(visual, dict):
+        return [f"{context}: поле `visual` должно быть объектом."]
+    vtype = visual.get("type")
+    if vtype not in ALLOWED_VISUAL_TYPES:
+        errs.append(
+            f"{context}: `visual.type` должен быть одним из {sorted(ALLOWED_VISUAL_TYPES)}, получено {vtype!r}."
+        )
+    if require_caption and not is_non_empty_str(visual.get("caption")):
+        errs.append(f"{context}: `visual.caption` не должен быть пустым.")
+    if vtype in ("svg", "html"):
+        content = visual.get("content")
+        if not is_non_empty_str(content):
+            errs.append(f"{context}: `visual.content` для типа `{vtype}` пуст.")
+        elif vtype == "svg" and "<svg" not in content.lower():
+            errs.append(f"{context}: `visual.content` для типа `svg` должен содержать тег `<svg`.")
+    elif vtype == "matrix":
+        spec = visual.get("spec")
+        if not isinstance(spec, dict) or not isinstance(spec.get("steps"), list) or len(spec["steps"]) == 0:
+            errs.append(f"{context}: `visual.spec.steps` для типа `matrix` должен быть непустым списком.")
+    elif vtype == "interactive":
+        if not is_non_empty_str(visual.get("widgetId")):
+            errs.append(f"{context}: `visual.widgetId` для типа `interactive` не должен быть пустым.")
+    return errs
+
+
+def needs_visual(note: dict) -> bool:
+    if note.get("subjectId") == "linalg":
+        return True
+    chunks = [
+        str(note.get("title", "")),
+        str(note.get("summary", "")),
+        " ".join(str(t) for t in note.get("tags", []) if t),
+    ]
+    for card in note.get("cards", []):
+        if isinstance(card, dict):
+            chunks.append(str(card.get("title", "")))
+            chunks.append(str(card.get("intuition", "")))
+            chunks.append(str(card.get("formal", "")))
+    combined = " ".join(chunks)
+    return bool(VISUAL_TOPIC_RE.search(combined))
+
+
+def validate_steps_list(steps, field_name: str, context: str) -> list[str]:
+    errs = []
+    if not isinstance(steps, list) or len(steps) == 0:
+        return [f"{context}: обязательный список `{field_name}` отсутствует или пуст."]
+    for idx, step in enumerate(steps, start=1):
+        s_ctx = f"{context} -> {field_name}[{idx}]"
+        if not isinstance(step, dict):
+            errs.append(f"{s_ctx}: шаг должен быть объектом {{ action, why }}.")
+            continue
+        if not is_non_empty_str(step.get("action")):
+            errs.append(f"{s_ctx}: отсутствует или пусто поле `action` (что делаем).")
+        if not is_non_empty_str(step.get("why")):
+            errs.append(f"{s_ctx}: отсутствует или пусто поле `why` (почему имеем право / откуда число).")
+    return errs
+
+
+def validate_note(note: dict, note_idx: int) -> tuple[list[str], int]:
+    errs = []
+    n_ctx = f"Конспект #{note_idx} ({note.get('id', 'без id')})"
+    if not isinstance(note, dict):
+        return [f"{n_ctx}: элемент STUDY_NOTES должен быть объектом."], 0
+
+    for req_field in ("id", "subjectId", "title", "summary"):
+        if not is_non_empty_str(note.get(req_field)):
+            errs.append(f"{n_ctx}: обязательное поле `{req_field}` отсутствует или пусто.")
+
+    sources = note.get("sources")
+    if not isinstance(sources, list) or len(sources) == 0 or not all(is_non_empty_str(s) for s in sources):
+        errs.append(f"{n_ctx}: поле `sources` должно быть непустым списком путей к исходным файлам.")
+
+    cards = note.get("cards")
+    if not isinstance(cards, list) or len(cards) == 0:
+        errs.append(f"{n_ctx}: поле `cards` должно быть непустым списком карточек.")
+        return errs, 0
+
+    valid_visual_count = 0
+    is_linalg = note.get("subjectId") == "linalg"
+
+    for c_idx, card in enumerate(cards, start=1):
+        c_ctx = f"{n_ctx} -> карточка #{c_idx} ({card.get('id', 'без id') if isinstance(card, dict) else '?'})"
+        if not isinstance(card, dict):
+            errs.append(f"{c_ctx}: карточка должна быть объектом.")
+            continue
+
+        for req_str in ("id", "title", "intuition", "formal"):
+            if not is_non_empty_str(card.get(req_str)):
+                errs.append(f"{c_ctx}: обязательное поле `{req_str}` отсутствует или пусто.")
+
+        kind = card.get("kind")
+        if kind not in ALLOWED_KINDS:
+            errs.append(f"{c_ctx}: поле `kind` должно быть из {sorted(ALLOWED_KINDS)}, получено {kind!r}.")
+
+        # prereqs
+        prereqs = card.get("prereqs")
+        if not isinstance(prereqs, list) or len(prereqs) == 0:
+            errs.append(f"{c_ctx}: обязательное поле `prereqs` отсутствует или пусто.")
+        else:
+            for p_idx, pr in enumerate(prereqs, start=1):
+                ok = is_non_empty_str(pr) or (isinstance(pr, dict) and is_non_empty_str(pr.get("text")))
+                if not ok:
+                    errs.append(f"{c_ctx} -> prereqs[{p_idx}]: должен быть непустой строкой или {{ text }}.")
+
+        # symbolLegend
+        legend = card.get("symbolLegend")
+        if not isinstance(legend, list) or len(legend) == 0:
+            errs.append(f"{c_ctx}: обязательное поле `symbolLegend` отсутствует или пусто.")
+        else:
+            for l_idx, item in enumerate(legend, start=1):
+                if not isinstance(item, dict) or not is_non_empty_str(item.get("symbol")) or not is_non_empty_str(item.get("meaning")):
+                    errs.append(f"{c_ctx} -> symbolLegend[{l_idx}]: требуются непустые `symbol` и `meaning`.")
+
+        # workedExample
+        ex = card.get("workedExample")
+        ex_ok = is_non_empty_str(ex) or (isinstance(ex, dict) and is_non_empty_str(ex.get("problem")))
+        if not ex_ok:
+            errs.append(f"{c_ctx}: обязательное поле `workedExample` отсутствует или не содержит `problem`.")
+
+        # steps (action + why)
+        errs.extend(validate_steps_list(card.get("steps"), "steps", c_ctx))
+
+        # proofSteps (optional, but if present must satisfy action + why)
+        if "proofSteps" in card and card["proofSteps"] is not None:
+            errs.extend(validate_steps_list(card["proofSteps"], "proofSteps", c_ctx))
+
+        # traps
+        traps = card.get("traps")
+        if not isinstance(traps, list) or len(traps) == 0:
+            errs.append(f"{c_ctx}: обязательное поле `traps` отсутствует или пусто.")
+        else:
+            for t_idx, tr in enumerate(traps, start=1):
+                tr_ok = is_non_empty_str(tr) or (
+                    isinstance(tr, dict) and (is_non_empty_str(tr.get("detail")) or is_non_empty_str(tr.get("text")))
+                )
+                if not tr_ok:
+                    errs.append(f"{c_ctx} -> traps[{t_idx}]: ловушка пуста (нужен `detail` или строка).")
+
+        # selfCheck
+        sc = card.get("selfCheck")
+        if not isinstance(sc, dict) or not is_non_empty_str(sc.get("question")) or not is_non_empty_str(sc.get("answer")):
+            errs.append(f"{c_ctx}: поле `selfCheck` должно содержать непустые `question` и `answer`.")
+
+        # visual (if present, validate; also count for visual-topic check)
+        if "visual" in card and card["visual"] is not None:
+            v_errs = validate_visual_obj(card["visual"], c_ctx, require_caption=is_linalg)
+            errs.extend(v_errs)
+            if not v_errs:
+                valid_visual_count += 1
+
+    if needs_visual(note) and valid_visual_count == 0:
+        errs.append(
+            f"{n_ctx}: тема связана с геометрией/матрицами/векторами/графиками/графами — "
+            "необходима хотя бы одна валидная визуализация (`visual`) в карточках."
+        )
+
+    return errs, len(cards)
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("Использование: py study-hub/validate_note.py <путь_к_файлу.js>")
+        return 2
+
+    target = Path(sys.argv[1])
+    if not target.is_file():
+        print(f"ОШИБКА: файл не найден: {target}")
+        return 1
+
+    raw_text = target.read_text(encoding="utf-8", errors="replace")
+    all_errors = scan_banned_phrases(raw_text)
+
+    notes, parse_err = parse_notes_with_node(target)
+    if parse_err == "node_not_found":
+        notes, parse_err = parse_notes_fallback_python(raw_text)
+
+    if parse_err:
+        all_errors.append(parse_err)
+    elif not notes:
+        all_errors.append("Файл не зарегистрировал ни одного конспекта в `window.STUDY_NOTES`.")
+    else:
+        total_cards = 0
+        for idx, note in enumerate(notes, start=1):
+            n_errs, count = validate_note(note, idx)
+            all_errors.extend(n_errs)
+            total_cards += count
+
+    if all_errors:
+        print(f"VALIDATION FAILED: {target}")
+        for err in all_errors:
+            print(f"  - {err}")
+        return 1
+
+    print(f"OK: {target} ({total_cards} cards validated)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

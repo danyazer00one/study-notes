@@ -656,6 +656,148 @@
     update();
   }
 
+  function mountLineNormal2D(container) {
+    var x0 = 1;
+    var y0 = 1;
+    var a1 = 2;
+    var a2 = 1;
+    var t = 1;
+    var ox = 210;
+    var oy = 135;
+    var scale = 28;
+
+    var svg = createSvgEl("svg", {
+      viewBox: "0 0 420 260",
+      width: "420",
+      height: "260",
+      role: "img",
+      "aria-label": "Интерактивная прямая: направляющий вектор a, нормаль n и точка M0 + t·a"
+    });
+
+    var defs = createSvgEl("defs");
+    function addMarker(id, color) {
+      var m = createSvgEl("marker", { id: id, markerWidth: 8, markerHeight: 8, refX: 6, refY: 3, orient: "auto" });
+      m.appendChild(createSvgEl("path", { d: "M0,0 L7,3 L0,6 Z", fill: color }));
+      defs.appendChild(m);
+    }
+    addMarker("ln-arr-a", "#60A5FA");
+    addMarker("ln-arr-n", "#F87171");
+    svg.appendChild(defs);
+
+    var gx;
+    var gy;
+    for (gx = -6; gx <= 6; gx++) {
+      svg.appendChild(createSvgEl("line", { x1: ox + gx * scale, y1: 15, x2: ox + gx * scale, y2: 245, stroke: gx === 0 ? "#475569" : "#1e2636", "stroke-width": gx === 0 ? 1.5 : 1 }));
+    }
+    for (gy = -4; gy <= 4; gy++) {
+      svg.appendChild(createSvgEl("line", { x1: 20, y1: oy - gy * scale, x2: 400, y2: oy - gy * scale, stroke: gy === 0 ? "#475569" : "#1e2636", "stroke-width": gy === 0 ? 1.5 : 1 }));
+    }
+
+    var mainLine = createSvgEl("line", { stroke: "#34D399", "stroke-width": 2.5 });
+    var aLine = createSvgEl("line", { stroke: "#60A5FA", "stroke-width": 2.5, "marker-end": "url(#ln-arr-a)" });
+    var nLine = createSvgEl("line", { stroke: "#F87171", "stroke-width": 2.5, "marker-end": "url(#ln-arr-n)" });
+    var m0Dot = createSvgEl("circle", { r: 4, fill: "#E5E7EB" });
+    var mDot = createSvgEl("circle", { r: 5, fill: "#F59E0B" });
+    var aTxt = createSvgEl("text", { fill: "#60A5FA", "font-size": 12, "font-weight": 700 });
+    var nTxt = createSvgEl("text", { fill: "#F87171", "font-size": 12, "font-weight": 700 });
+    var mTxt = createSvgEl("text", { fill: "#F59E0B", "font-size": 12, "font-weight": 700 });
+    var m0Txt = createSvgEl("text", { fill: "#E5E7EB", "font-size": 12 });
+    [mainLine, aLine, nLine, m0Dot, mDot, aTxt, nTxt, mTxt, m0Txt].forEach(function (el) { svg.appendChild(el); });
+
+    var readout = document.createElement("div");
+    readout.className = "widget-readout";
+    var controls = document.createElement("div");
+    controls.className = "widget-controls";
+
+    function px(x) { return ox + x * scale; }
+    function py(y) { return oy - y * scale; }
+
+    function update() {
+      var zero = (a1 === 0 && a2 === 0);
+      var A = a2;
+      var B = -a1;
+      var C = -a2 * x0 + a1 * y0;
+      var mx = x0 + t * a1;
+      var my = y0 + t * a2;
+
+      m0Dot.setAttribute("cx", px(x0));
+      m0Dot.setAttribute("cy", py(y0));
+      m0Txt.setAttribute("x", px(x0) - 40);
+      m0Txt.setAttribute("y", py(y0) + 16);
+      m0Txt.textContent = "M₀(1; 1)";
+
+      if (zero) {
+        [mainLine, aLine, nLine, mDot, aTxt, nTxt, mTxt].forEach(function (el) { el.setAttribute("visibility", "hidden"); });
+        readout.textContent = "a = (0, 0) — это не направляющий вектор: прямая не определена. Сдвинь любой ползунок направления.";
+        return;
+      }
+      [mainLine, aLine, nLine, mDot, aTxt, nTxt, mTxt].forEach(function (el) { el.setAttribute("visibility", "visible"); });
+
+      mainLine.setAttribute("x1", px(x0 - 12 * a1));
+      mainLine.setAttribute("y1", py(y0 - 12 * a2));
+      mainLine.setAttribute("x2", px(x0 + 12 * a1));
+      mainLine.setAttribute("y2", py(y0 + 12 * a2));
+
+      aLine.setAttribute("x1", px(x0));
+      aLine.setAttribute("y1", py(y0));
+      aLine.setAttribute("x2", px(x0 + a1));
+      aLine.setAttribute("y2", py(y0 + a2));
+      aTxt.setAttribute("x", px(x0 + a1) + 6);
+      aTxt.setAttribute("y", py(y0 + a2) - 6);
+      aTxt.textContent = "a";
+
+      nLine.setAttribute("x1", px(x0));
+      nLine.setAttribute("y1", py(y0));
+      nLine.setAttribute("x2", px(x0 + A));
+      nLine.setAttribute("y2", py(y0 + B));
+      nTxt.setAttribute("x", px(x0 + A) + 6);
+      nTxt.setAttribute("y", py(y0 + B) + 14);
+      nTxt.textContent = "n";
+
+      mDot.setAttribute("cx", px(mx));
+      mDot.setAttribute("cy", py(my));
+      mTxt.setAttribute("x", px(mx) + 8);
+      mTxt.setAttribute("y", py(my) - 8);
+      mTxt.textContent = "M";
+
+      var check = A * mx + B * my + C;
+      readout.textContent =
+        "a = (" + a1 + ", " + a2 + "),  n = (A, B) = (" + A + ", " + B + "),  C = " + C +
+        "  →  " + A + "x + (" + B + ")y + (" + C + ") = 0.   (a, n) = " + (a1 * A + a2 * B) +
+        ";  M(" + mx.toFixed(1) + "; " + my.toFixed(1) + "): A·x + B·y + C = " + check.toFixed(1);
+    }
+
+    function addSlider(name, min, max, step, initial, cb) {
+      var label = document.createElement("label");
+      label.className = "widget-slider-label";
+      var span = document.createElement("span");
+      span.textContent = name + " = " + initial;
+      var input = document.createElement("input");
+      input.type = "range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initial);
+      input.addEventListener("input", function () {
+        var v = parseFloat(input.value);
+        span.textContent = name + " = " + v;
+        cb(v);
+      });
+      label.appendChild(span);
+      label.appendChild(input);
+      controls.appendChild(label);
+    }
+
+    addSlider("a₁", -3, 3, 1, a1, function (v) { a1 = v; update(); });
+    addSlider("a₂", -3, 3, 1, a2, function (v) { a2 = v; update(); });
+    addSlider("Параметр t", -2, 2, 0.5, t, function (v) { t = v; update(); });
+
+    container.appendChild(svg);
+    container.appendChild(readout);
+    container.appendChild(controls);
+    update();
+  }
+
   function mountInteractive(container, widgetId, config) {
     if (widgetId === "linear-combination-2d") {
       mountLinearCombination2D(container, config);
@@ -665,6 +807,8 @@
       mountEpsilonLimit(container, config);
     } else if (widgetId === "slu-solution-space") {
       mountSluSolutionSpace(container, config);
+    } else if (widgetId === "line-normal-2d") {
+      mountLineNormal2D(container, config);
     } else {
       container.textContent = "Интерактивный виджет: " + widgetId;
     }

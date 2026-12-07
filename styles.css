@@ -1423,41 +1423,41 @@ html[data-theme="paper"] .topbar { background: rgba(var(--rgb-page), 0.94); }
 /* Кнопка переключения темы */
 .theme-toggle { white-space: nowrap; }
 
-/* ===== SVG: цвета-литералы в атрибутах -> переменные темы =====
+/* ===== SVG: перекраска ТОЛЬКО в теме «Бумага» (в тёмной остаются родные цвета) =====
    CSS перекрывает presentation-атрибуты, поэтому схемы из visuals.js и
    data/notes/*.js перекрашиваются при смене data-theme без перерисовки. */
-svg [fill="#0d111a" i] { fill: var(--svg-bg); }
-svg [stroke="#0d111a" i] { stroke: var(--svg-bg); }
-svg [fill="#161b26" i] { fill: var(--bg-card); }
-svg [fill="#1c2231" i] { fill: var(--bg-elevated); }
-svg [stroke="#262e40" i] { stroke: var(--border); }
-svg [stroke="#10131b" i] { stroke: var(--bg-page); }
-svg [stroke="#1e2636" i] { stroke: var(--svg-grid); }
-svg [stroke="#1a2233" i] { stroke: var(--svg-grid-soft); }
-svg [stroke="#475569" i] { stroke: var(--svg-axis); }
-svg [stroke="#4b5873" i] { stroke: var(--svg-axis-soft); }
+html[data-theme="paper"] svg [fill="#0d111a" i] { fill: var(--svg-bg); }
+html[data-theme="paper"] svg [stroke="#0d111a" i] { stroke: var(--svg-bg); }
+html[data-theme="paper"] svg [fill="#161b26" i] { fill: var(--bg-card); }
+html[data-theme="paper"] svg [fill="#1c2231" i] { fill: var(--bg-elevated); }
+html[data-theme="paper"] svg [stroke="#262e40" i] { stroke: var(--border); }
+html[data-theme="paper"] svg [stroke="#10131b" i] { stroke: var(--bg-page); }
+html[data-theme="paper"] svg [stroke="#1e2636" i] { stroke: var(--svg-grid); }
+html[data-theme="paper"] svg [stroke="#1a2233" i] { stroke: var(--svg-grid-soft); }
+html[data-theme="paper"] svg [stroke="#475569" i] { stroke: var(--svg-axis); }
+html[data-theme="paper"] svg [stroke="#4b5873" i] { stroke: var(--svg-axis-soft); }
 
-svg [fill="#E5E7EB" i] { fill: var(--text-main); }
-svg [fill="#9CA3AF" i] { fill: var(--text-muted); }
-svg [fill="#7B8498" i] { fill: var(--text-dim); }
+html[data-theme="paper"] svg [fill="#E5E7EB" i] { fill: var(--text-main); }
+html[data-theme="paper"] svg [fill="#9CA3AF" i] { fill: var(--text-muted); }
+html[data-theme="paper"] svg [fill="#7B8498" i] { fill: var(--text-dim); }
 
-svg [fill="#60A5FA" i] { fill: var(--c-def); }
-svg [stroke="#60A5FA" i] { stroke: var(--c-def); }
-svg [fill="#F59E0B" i] { fill: var(--c-thm); }
-svg [stroke="#F59E0B" i] { stroke: var(--c-thm); }
-svg [fill="#34D399" i] { fill: var(--c-int); }
-svg [stroke="#34D399" i] { stroke: var(--c-int); }
-svg [fill="#F87171" i] { fill: var(--c-trap); }
-svg [stroke="#F87171" i] { stroke: var(--c-trap); }
-svg [fill="#A78BFA" i] { fill: var(--c-proof); }
-svg [stroke="#A78BFA" i] { stroke: var(--c-proof); }
+html[data-theme="paper"] svg [fill="#60A5FA" i] { fill: var(--c-def); }
+html[data-theme="paper"] svg [stroke="#60A5FA" i] { stroke: var(--c-def); }
+html[data-theme="paper"] svg [fill="#F59E0B" i] { fill: var(--c-thm); }
+html[data-theme="paper"] svg [stroke="#F59E0B" i] { stroke: var(--c-thm); }
+html[data-theme="paper"] svg [fill="#34D399" i] { fill: var(--c-int); }
+html[data-theme="paper"] svg [stroke="#34D399" i] { stroke: var(--c-int); }
+html[data-theme="paper"] svg [fill="#F87171" i] { fill: var(--c-trap); }
+html[data-theme="paper"] svg [stroke="#F87171" i] { stroke: var(--c-trap); }
+html[data-theme="paper"] svg [fill="#A78BFA" i] { fill: var(--c-proof); }
+html[data-theme="paper"] svg [stroke="#A78BFA" i] { stroke: var(--c-proof); }
 
-svg [fill="#93C5FD" i] { fill: var(--c-def-text); }
-svg [fill="#FCD34D" i] { fill: var(--c-thm-text); }
-svg [fill="#6EE7B7" i] { fill: var(--c-int-text); }
-svg [fill="#FCA5A5" i] { fill: var(--c-trap-text); }
+html[data-theme="paper"] svg [fill="#93C5FD" i] { fill: var(--c-def-text); }
+html[data-theme="paper"] svg [fill="#FCD34D" i] { fill: var(--c-thm-text); }
+html[data-theme="paper"] svg [fill="#6EE7B7" i] { fill: var(--c-int-text); }
+html[data-theme="paper"] svg [fill="#FCA5A5" i] { fill: var(--c-trap-text); }
 
-svg [fill="rgba(52, 211, 153, 0.14)"] { fill: rgba(var(--rgb-int), 0.14); }
-svg [stroke="rgba(52, 211, 153, 0.4)"] { stroke: rgba(var(--rgb-int), 0.4); }
-svg [fill="rgba(96, 165, 250, 0.14)"] { fill: rgba(var(--rgb-def), 0.14); }
-svg [fill="rgba(245, 158, 11, 0.22)"] { fill: rgba(var(--rgb-thm), 0.22); }
+html[data-theme="paper"] svg [fill="rgba(52, 211, 153, 0.14)"] { fill: rgba(var(--rgb-int), 0.14); }
+html[data-theme="paper"] svg [stroke="rgba(52, 211, 153, 0.4)"] { stroke: rgba(var(--rgb-int), 0.4); }
+html[data-theme="paper"] svg [fill="rgba(96, 165, 250, 0.14)"] { fill: rgba(var(--rgb-def), 0.14); }
+html[data-theme="paper"] svg [fill="rgba(245, 158, 11, 0.22)"] { fill: rgba(var(--rgb-thm), 0.22); }

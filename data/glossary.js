@@ -798,5 +798,29 @@ window.STUDY_GLOSSARY = [
     subjectId: "algo",
     definition: "Невидимые пустые байты, которые компилятор вставляет между полями структуры, чтобы адреса полей были кратны их размеру. Отключается директивой `#pragma pack(1)`.",
     formula: "`sizeof(struct { char a; int b; }) == 8`"
+  },
+  {
+    id: "std-streams-pipe",
+    term: "Потоки stdin / stdout / stderr и пайп (|)",
+    aliases: ["stdin", "stdout", "stderr", "пайп", "конвейер"],
+    subjectId: "algo",
+    definition: "Три стандартных канала программы: 0 (`stdin` — ввод), 1 (`stdout` — обычный вывод `printf`), 2 (`stderr` — отдельный канал ошибок `fprintf(stderr, ...)`). Пайп `prog2 | prog1` соединяет `stdout` первой программы со входом `stdin` второй.",
+    formula: "`./prog2 | ./prog1` (1 → 0, а 2 остаётся на экране)"
+  },
+  {
+    id: "function-pointer-callback",
+    term: "Указатель на функцию (Callback)",
+    aliases: ["callback", "указатель на функцию", "указатели на функции"],
+    subjectId: "algo",
+    definition: "Переменная, хранящая адрес другой функции. Позволяет передать произвольное действие (например, `print_el` или `minus_one`) внутрь универсального обхода `foreach`.",
+    formula: "`bool (*action)(int index, int *value)`"
+  },
+  {
+    id: "double-pointer",
+    term: "Двойной указатель (**)",
+    aliases: ["двойной указатель", "двойные указатели", "указатель на указатель"],
+    subjectId: "algo",
+    definition: "Переменная, хранящая адрес другого указателя. Нужен в Си, когда функция должна изменить саму переменную-указатель в вызывающем коде (например, сменить голову односвязного списка `cat_list_node **l`).",
+    formula: "`cat_list_add_front(&l, val); // *l = tmp;`"
   }
 ];

@@ -456,6 +456,22 @@ window.STUDY_GLOSSARY = [
     formula: "$\\forall \\varepsilon > 0\\; \\exists \\delta(\\varepsilon) > 0\\; \\forall x_1, x_2 \\in X:\\; |x_1 - x_2| < \\delta \\implies |f(x_1) - f(x_2)| < \\varepsilon$"
   },
   {
+    id: "monotone-func-limit",
+    term: "Предел монотонной функции",
+    aliases: ["предел монотонной функции", "монотонной функции", "монотонные функции"],
+    subjectId: "mathan",
+    definition: "Аналог теоремы Вейерштрасса: у возрастающей на $(a, b)$ функции существуют односторонние пределы $f(b - 0) = \\sup_{(a, b)} f(x)$ и $f(a + 0) = \\inf_{(a, b)} f(x)$, а в любой внутренней точке $x_0 \\in (a, b)$ оба односторонних предела конечны.",
+    formula: "$f(b - 0) = \\sup_{x \\in (a, b)} f(x), \\quad f(x_0 - 0) \\le f(x_0) \\le f(x_0 + 0)$"
+  },
+  {
+    id: "big-o",
+    term: "О-большое и функции одного порядка",
+    aliases: ["о-большое", "О-большое", "функции одного порядка", "одного порядка"],
+    subjectId: "mathan",
+    definition: "Запись $f(x) = O(g(x))$ при $x \\to a$ означает $|f(x)| \\le C|g(x)|$ в проколотой окрестности $\\dot{U}(a)$. Если $f = O(g)$ и $g = O(f)$ одновременно, функции имеют один порядок (достаточно $\\lim f/g = c \\ne 0$, но обратное неверно).",
+    formula: "$f(x) = O(g(x)) \\iff \\exists C > 0\\; \\exists \\dot{U}(a)\\; \\forall x \\in \\dot{U}(a):\\; |f(x)| \\le C|g(x)|$"
+  },
+  {
     id: "bijection",
     term: "Биекция",
     aliases: ["биекции", "взаимно однозначное соответствие"],

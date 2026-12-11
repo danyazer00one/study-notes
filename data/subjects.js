@@ -97,6 +97,7 @@ window.STUDY_SUBJECTS = [
       { id: "c-07", title: "07. Строки, string.h, ctype.h и UTF-8 (+ lecture_07_1.c, 20261127_string.cpp)", path: "CC уник/исходники/lecture_07_1.c" },
       { id: "c-08", title: "08. Файлы, бинарный режим, fseek/ftell и argc/argv (Zoom 04.12)", path: "CC уник/исходники/" },
       { id: "c-09", title: "09. Структуры, выравнивание, .h/.c и CIRCLE_ARRAY (Zoom 05.12)", path: "CC уник/dz_circle_array/circle_array.h" },
+      { id: "c-10", title: "10. Глубокое копирование структур, односвязный список и BST (11.12)", path: "CC уник/dz_circle_array/circle_array.c" },
       { id: "c-hw-01", title: "ДЗ: чистая рекурсия (Антонов 26КНТ-6) и проект dz_circle_array", path: "CC уник/dz_circle_array/main.c" }
     ]
   },

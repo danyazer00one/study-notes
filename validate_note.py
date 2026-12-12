@@ -20,6 +20,7 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 ALLOWED_KINDS = {"definition", "theorem", "intuition", "trap", "algorithm", "proof"}
+ALLOWED_TASK_DIFFICULTIES = {"базовая", "средняя", "сложная", "экзамен"}
 ALLOWED_VISUAL_TYPES = {"svg", "matrix", "interactive", "html"}
 
 BANNED_PATTERNS = [
@@ -176,6 +177,45 @@ def validate_steps_list(steps, field_name: str, context: str) -> list[str]:
     return errs
 
 
+def validate_task_card(card: dict, c_ctx: str, is_linalg: bool) -> tuple[list[str], bool]:
+    errs = []
+    has_valid_visual = False
+
+    if card.get("kind") != "task":
+        errs.append(f"{c_ctx}: в семинаре/домашке поле `kind` должно быть `'task'`, получено {card.get('kind')!r}.")
+
+    for req_str in ("id", "title", "source", "condition", "hint1", "hint2", "answer"):
+        if not is_non_empty_str(card.get(req_str)):
+            errs.append(f"{c_ctx}: обязательное поле `{req_str}` отсутствует или пусто.")
+
+    diff = card.get("difficulty")
+    if diff not in ALLOWED_TASK_DIFFICULTIES:
+        errs.append(
+            f"{c_ctx}: поле `difficulty` должно быть из {sorted(ALLOWED_TASK_DIFFICULTIES)}, получено {diff!r}."
+        )
+
+    errs.extend(validate_steps_list(card.get("steps"), "steps", c_ctx))
+
+    traps = card.get("traps")
+    if not isinstance(traps, list) or len(traps) == 0:
+        errs.append(f"{c_ctx}: обязательное поле `traps` отсутствует или пусто.")
+    else:
+        for t_idx, tr in enumerate(traps, start=1):
+            tr_ok = is_non_empty_str(tr) or (
+                isinstance(tr, dict) and (is_non_empty_str(tr.get("detail")) or is_non_empty_str(tr.get("text")))
+            )
+            if not tr_ok:
+                errs.append(f"{c_ctx} -> traps[{t_idx}]: ловушка пуста (нужен `detail` или строка).")
+
+    if "visual" in card and card["visual"] is not None:
+        v_errs = validate_visual_obj(card["visual"], c_ctx, require_caption=is_linalg)
+        errs.extend(v_errs)
+        if not v_errs:
+            has_valid_visual = True
+
+    return errs, has_valid_visual
+
+
 def validate_note(note: dict, note_idx: int) -> tuple[list[str], int]:
     errs = []
     n_ctx = f"Конспект #{note_idx} ({note.get('id', 'без id')})"
@@ -195,6 +235,13 @@ def validate_note(note: dict, note_idx: int) -> tuple[list[str], int]:
         errs.append(f"{n_ctx}: поле `cards` должно быть непустым списком карточек.")
         return errs, 0
 
+    category = note.get("category") or "lecture"
+    is_practice_note = category in ("seminar", "homework")
+    if is_practice_note:
+        tags = note.get("tags")
+        if not isinstance(tags, list) or len(tags) == 0 or not all(is_non_empty_str(t) for t in tags):
+            errs.append(f"{n_ctx}: для категории `{category}` поле `tags` должно быть непустым списком тегов.")
+
     valid_visual_count = 0
     is_linalg = note.get("subjectId") == "linalg"
 
@@ -202,6 +249,13 @@ def validate_note(note: dict, note_idx: int) -> tuple[list[str], int]:
         c_ctx = f"{n_ctx} -> карточка #{c_idx} ({card.get('id', 'без id') if isinstance(card, dict) else '?'})"
         if not isinstance(card, dict):
             errs.append(f"{c_ctx}: карточка должна быть объектом.")
+            continue
+
+        if is_practice_note:
+            c_errs, has_vis = validate_task_card(card, c_ctx, is_linalg=is_linalg)
+            errs.extend(c_errs)
+            if has_vis:
+                valid_visual_count += 1
             continue
 
         for req_str in ("id", "title", "intuition", "formal"):
@@ -268,7 +322,7 @@ def validate_note(note: dict, note_idx: int) -> tuple[list[str], int]:
             if not v_errs:
                 valid_visual_count += 1
 
-    if needs_visual(note) and valid_visual_count == 0:
+    if not is_practice_note and needs_visual(note) and valid_visual_count == 0:
         errs.append(
             f"{n_ctx}: тема связана с геометрией/матрицами/векторами/графиками/графами — "
             "необходима хотя бы одна валидная визуализация (`visual`) в карточках."

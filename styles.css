@@ -737,8 +737,9 @@ html[data-mode="practice"] .note-stream {
 
 .card-title {
   margin: 0;
+  padding-top: 2px;
   font-size: 1.2rem;
-  line-height: 1.35;
+  line-height: 1.45;
   overflow-wrap: break-word;
   max-width: 100%;
 }
@@ -1680,3 +1681,21 @@ html[data-theme="paper"] svg [fill="rgba(52, 211, 153, 0.14)"] { fill: rgba(var(
 html[data-theme="paper"] svg [stroke="rgba(52, 211, 153, 0.4)"] { stroke: rgba(var(--rgb-int), 0.4); }
 html[data-theme="paper"] svg [fill="rgba(96, 165, 250, 0.14)"] { fill: rgba(var(--rgb-def), 0.14); }
 html[data-theme="paper"] svg [fill="rgba(245, 158, 11, 0.22)"] { fill: rgba(var(--rgb-thm), 0.22); }
+
+/* Защита внутренних SVG KaTeX (знак корня \sqrt, скобки, стрелки) в обеих темах */
+.katex svg,
+html[data-theme="paper"] .katex svg {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: inherit;
+  max-width: none;
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.katex svg path,
+html[data-theme="paper"] .katex svg path {
+  fill: currentColor;
+  stroke: none;
+}

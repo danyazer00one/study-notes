@@ -50,6 +50,20 @@
     return false;
   }
 
+  function getTaskExamCategory(task) {
+    if (!task) return "";
+    var explicit = String(task.examType || "").trim();
+    if (explicit) return explicit;
+    if (isProofTask(task)) return "Билет теории";
+    return "";
+  }
+
+  function taskMatchesExamCategory(task, targetCategory) {
+    var cat = getTaskExamCategory(task);
+    if (!cat) return false;
+    return cat.toLowerCase() === String(targetCategory || "").toLowerCase();
+  }
+
   function getTaskTags(task) {
     var list = [];
     var seen = {};
@@ -69,15 +83,6 @@
       add("Билет теории");
     }
     return list;
-  }
-
-  function taskHasTag(task, targetTag) {
-    var low = String(targetTag || "").toLowerCase();
-    var tags = getTaskTags(task);
-    for (var i = 0; i < tags.length; i++) {
-      if (tags[i].toLowerCase() === low) return true;
-    }
-    return false;
   }
 
   function shuffleCopy(arr) {
@@ -156,24 +161,24 @@
       return Boolean(activeSubjectId) && task.subjectId === activeSubjectId;
     });
 
-    // Собираем доступные чип-фильтры строго по задачам текущего предмета
-    var availableTags = [];
-    var tagCounts = {};
-    var tagSeen = {};
+    // Собираем доступные чип-фильтры только по крупным категориям examType (мелкие tags остаются внутри карточек и в поиске)
+    var availableCategories = [];
+    var categoryCounts = {};
+    var categorySeen = {};
     subjectTasks.forEach(function (t) {
-      getTaskTags(t).forEach(function (tg) {
-        var low = tg.toLowerCase();
-        if (!tagSeen[low]) {
-          tagSeen[low] = tg;
-          availableTags.push(tg);
-          tagCounts[low] = 0;
-        }
-        tagCounts[low] += 1;
-      });
+      var cat = getTaskExamCategory(t);
+      if (!cat) return;
+      var low = cat.toLowerCase();
+      if (!categorySeen[low]) {
+        categorySeen[low] = cat;
+        availableCategories.push(cat);
+        categoryCounts[low] = 0;
+      }
+      categoryCounts[low] += 1;
     });
 
-    // Если при смене предмета или изменении банка активного тега нет в текущем предмете — сброс
-    if (subjUi.activeTag !== "all" && !tagSeen[subjUi.activeTag.toLowerCase()]) {
+    // Если при смене предмета или изменении банка активной категории нет в текущем предмете — сброс
+    if (subjUi.activeTag !== "all" && !categorySeen[subjUi.activeTag.toLowerCase()]) {
       subjUi.activeTag = "all";
     }
 
@@ -200,7 +205,7 @@
     } else {
       filtered = subjectTasks.filter(function (task) {
         if (subjUi.unsolvedOnly && state[task.id] === "solved") return false;
-        if (subjUi.activeTag !== "all" && !taskHasTag(task, subjUi.activeTag)) return false;
+        if (subjUi.activeTag !== "all" && !taskMatchesExamCategory(task, subjUi.activeTag)) return false;
         if (!matchesSearch(task, ctx.searchQuery)) return false;
         return true;
       });
@@ -323,13 +328,13 @@
         })
       );
 
-      availableTags.forEach(function (tg) {
-        var low = tg.toLowerCase();
+      availableCategories.forEach(function (cat) {
+        var low = cat.toLowerCase();
         var active = !isTicketMode && subjUi.activeTag.toLowerCase() === low;
         chipsRow.appendChild(
-          makeChip(tg, tagCounts[low] || 0, active, "", function () {
+          makeChip(cat, categoryCounts[low] || 0, active, "", function () {
             subjUi.ticketIds = null;
-            subjUi.activeTag = active ? "all" : tg;
+            subjUi.activeTag = active ? "all" : cat;
             renderPracticeView(container, ctx);
             ctx.renderMath(container);
           })

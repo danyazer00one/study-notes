@@ -87,6 +87,10 @@ body {
   white-space: nowrap;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 button,
 input,
 select {
@@ -121,14 +125,25 @@ html[data-view-mode="mobile"] .app-shell {
 }
 
 html[data-view-mode="mobile"] .workspace {
-  grid-template-columns: 1fr;
+  flex-direction: column;
 }
 
-html[data-view-mode="mobile"] .sidebar {
+html[data-view-mode="mobile"] .sidebar,
+html[data-view-mode="mobile"] .sidebar--left,
+html[data-view-mode="mobile"] .sidebar--right {
+  flex: 0 0 auto;
+  align-self: stretch;
   position: static;
+  height: auto;
   max-height: 320px;
   border-inline: none;
   border-bottom: 1px solid var(--border);
+}
+
+html[data-view-mode="mobile"] .main-content {
+  flex: 1 0 auto;
+  width: 100%;
+  padding: 14px 14px 40px;
 }
 
 html[data-view-mode="mobile"] .topbar-row {
@@ -368,23 +383,13 @@ html[data-view-mode="mobile"] .btn-label {
   padding: 4px 6px;
 }
 
-/* Основная сетка */
+/* Основная раскладка (Flexbox: при скрытии любого сайдбара <main> занимает всю доступную ширину) */
 .workspace {
-  display: grid;
-  grid-template-columns: var(--sidebar-left-w) minmax(0, 1fr) var(--sidebar-right-w);
+  display: flex;
+  align-items: stretch;
+  width: 100%;
   min-height: calc(100vh - 108px);
-}
-
-.workspace.is-left-collapsed {
-  grid-template-columns: 0 minmax(0, 1fr) var(--sidebar-right-w);
-}
-
-.workspace.is-right-collapsed {
-  grid-template-columns: var(--sidebar-left-w) minmax(0, 1fr) 0;
-}
-
-.workspace.is-left-collapsed.is-right-collapsed {
-  grid-template-columns: 0 minmax(0, 1fr) 0;
+  min-height: calc(100dvh - 108px);
 }
 
 .sidebar {
@@ -392,18 +397,31 @@ html[data-view-mode="mobile"] .btn-label {
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+  align-self: flex-start;
   position: sticky;
   top: 108px;
   height: calc(100vh - 108px);
-  overflow: hidden;
+  height: calc(100dvh - 108px);
+  overflow: clip;
+  min-inline-size: 0;
+}
+
+.sidebar--left {
+  flex: 0 0 var(--sidebar-left-w);
 }
 
 .sidebar--right {
+  flex: 0 0 var(--sidebar-right-w);
   border-right: none;
   border-left: 1px solid var(--border);
 }
 
-.sidebar.is-collapsed {
+.sidebar.is-collapsed,
+.sidebar[hidden] {
+  display: none;
+}
+
+.workspace.workspace--single .sidebar {
   display: none;
 }
 
@@ -433,6 +451,7 @@ html[data-view-mode="mobile"] .btn-label {
 .sidebar-body {
   padding: 12px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   flex: 1;
 }
 
@@ -546,14 +565,16 @@ html[data-view-mode="mobile"] .btn-label {
 
 /* Центральная область */
 .main-content {
-  padding: 18px 24px 56px;
+  flex: 1 1 0%;
   min-width: 0;
+  min-inline-size: 0;
+  padding: 18px 24px 56px;
 }
 
 .content-toolbar {
   max-width: 74ch;
-  margin-inline: auto;
-  margin-bottom: 18px;
+  width: 100%;
+  margin: 0 auto 18px;
   padding: 10px 14px;
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -584,8 +605,25 @@ html[data-view-mode="mobile"] .btn-label {
   max-width: 74ch;
   width: 100%;
   min-width: 0;
-  margin-inline: auto;
+  margin: 0 auto;
   line-height: 1.65;
+}
+
+/* Одноколоночный центрированный режим для вкладок «Справочник» и «Контрольные» */
+html[data-mode="reference"] .content-toolbar,
+html[data-mode="practice"] .content-toolbar,
+html[data-mode="reference"] #btn-toggle-library,
+html[data-mode="practice"] #btn-toggle-library,
+html[data-mode="reference"] #btn-toggle-toc,
+html[data-mode="practice"] #btn-toggle-toc {
+  display: none;
+}
+
+.workspace.workspace--single .note-stream,
+html[data-mode="reference"] .note-stream,
+html[data-mode="practice"] .note-stream {
+  max-width: 860px;
+  margin: 0 auto;
 }
 
 .note-header {
@@ -1504,26 +1542,29 @@ details.spoiler[open] > summary::before {
 
 /* Адаптивность */
 @media (max-width: 1120px) {
-  .workspace {
-    grid-template-columns: var(--sidebar-left-w) minmax(0, 1fr);
-  }
-  .sidebar--right {
+  html[data-view-mode="auto"] .sidebar--right {
     display: none;
   }
 }
 
 @media (max-width: 820px) {
-  .workspace {
-    grid-template-columns: 1fr;
+  html[data-view-mode="auto"] .workspace {
+    flex-direction: column;
   }
-  .sidebar {
+  html[data-view-mode="auto"] .sidebar,
+  html[data-view-mode="auto"] .sidebar--left,
+  html[data-view-mode="auto"] .sidebar--right {
+    flex: 0 0 auto;
+    align-self: stretch;
     position: static;
     height: auto;
     max-height: 300px;
     border-inline: none;
     border-bottom: 1px solid var(--border);
   }
-  .main-content {
+  html[data-view-mode="auto"] .main-content {
+    flex: 1 0 auto;
+    width: 100%;
     padding: 14px 14px 40px;
   }
 }

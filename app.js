@@ -273,6 +273,10 @@
     return subjects.find(function (s) { return s.id === id; }) || null;
   }
 
+  if (uiState.mode !== "notes" && uiState.mode !== "reference" && uiState.mode !== "practice") {
+    uiState.mode = "notes";
+  }
+
   if (!getSubjectById(uiState.activeSubject)) {
     uiState.activeSubject = subjects[0] ? subjects[0].id : "";
     uiState.activeNoteId = "";
@@ -299,6 +303,7 @@
   var libraryContentEl = document.getElementById("library-content");
   var tocContentEl = document.getElementById("toc-content");
   var viewRootEl = document.getElementById("view-root");
+  var contentToolbarEl = document.getElementById("content-toolbar");
   var masteryStatsEl = document.getElementById("mastery-stats");
   var searchInputEl = document.getElementById("search-input");
   var searchScopeEl = document.getElementById("search-scope");
@@ -385,17 +390,35 @@
   });
 
   function applyLayoutFlags() {
+    var isNotesMode = uiState.mode === "notes";
+    var showLeft = isNotesMode && Boolean(uiState.leftOpen);
+    var showRight = isNotesMode && Boolean(uiState.rightOpen);
+
     document.documentElement.setAttribute("data-view-mode", uiState.viewMode);
+    document.documentElement.setAttribute("data-mode", uiState.mode);
     document.body.classList.toggle("cheat-mode", Boolean(uiState.cheatMode));
     cheatBtn.setAttribute("aria-pressed", String(Boolean(uiState.cheatMode)));
     filterWeakBtn.setAttribute("aria-pressed", String(Boolean(uiState.filterWeakOnly)));
 
-    libPanelEl.classList.toggle("is-collapsed", !uiState.leftOpen);
-    tocPanelEl.classList.toggle("is-collapsed", !uiState.rightOpen);
-    workspaceEl.classList.toggle("is-left-collapsed", !uiState.leftOpen);
-    workspaceEl.classList.toggle("is-right-collapsed", !uiState.rightOpen);
-    toggleLibBtn.setAttribute("aria-expanded", String(uiState.leftOpen));
-    toggleTocBtn.setAttribute("aria-expanded", String(uiState.rightOpen));
+    libPanelEl.hidden = !showLeft;
+    tocPanelEl.hidden = !showRight;
+    libPanelEl.classList.toggle("is-collapsed", !showLeft);
+    tocPanelEl.classList.toggle("is-collapsed", !showRight);
+    workspaceEl.classList.toggle("is-left-collapsed", !showLeft);
+    workspaceEl.classList.toggle("is-right-collapsed", !showRight);
+    workspaceEl.classList.toggle("workspace--single", !isNotesMode);
+
+    toggleLibBtn.hidden = !isNotesMode;
+    toggleLibBtn.disabled = !isNotesMode;
+    toggleLibBtn.setAttribute("aria-expanded", String(showLeft));
+
+    toggleTocBtn.hidden = !isNotesMode;
+    toggleTocBtn.disabled = !isNotesMode;
+    toggleTocBtn.setAttribute("aria-expanded", String(showRight));
+
+    if (contentToolbarEl) {
+      contentToolbarEl.hidden = !isNotesMode;
+    }
 
     document.querySelectorAll(".seg-btn").forEach(function (btn) {
       var active = btn.getAttribute("data-view") === uiState.viewMode;
@@ -1005,9 +1028,6 @@
       });
     });
 
-    updateMasteryStats(refCards.map(function (p) { return p.card; }));
-    renderToc(refCards.map(function (p) { return p.card; }));
-
     if (refCards.length > 0) {
       refCards.forEach(function (p) {
         var box = document.createElement("article");
@@ -1063,15 +1083,13 @@
   function renderAll() {
     applyLayoutFlags();
     renderSubjectsBar();
-    renderLibrarySidebar();
 
     if (uiState.mode === "notes") {
+      renderLibrarySidebar();
       renderNotesView();
     } else if (uiState.mode === "reference") {
       renderReferenceView();
     } else if (uiState.mode === "practice" && window.STUDY_PRACTICE) {
-      updateMasteryStats([]);
-      renderToc([]);
       window.STUDY_PRACTICE.renderPracticeView(viewRootEl, {
         activeSubject: uiState.activeSubject,
         searchQuery: uiState.searchQuery.trim(),
@@ -1116,12 +1134,14 @@
   });
 
   toggleLibBtn.addEventListener("click", function () {
+    if (uiState.mode !== "notes") return;
     uiState.leftOpen = !uiState.leftOpen;
     persistUi();
     applyLayoutFlags();
   });
 
   toggleTocBtn.addEventListener("click", function () {
+    if (uiState.mode !== "notes") return;
     uiState.rightOpen = !uiState.rightOpen;
     persistUi();
     applyLayoutFlags();

@@ -1390,5 +1390,53 @@ window.STUDY_GLOSSARY = [
     subjectId: "discrete",
     definition: "Граф, вершины которого соответствуют граням многогранника (или плоского графа), а ребро соединяет вершины, если грани имеют общее ребро. Граф смежности $6$ граней $3D$-куба — октаэдр $K_{2,2,2}$ ($6$ вершин степени $4$, $12$ рёбер).",
     formula: "$\\text{Куб } (6\\text{ граней},\\,12\\text{ рёбер}) \\longleftrightarrow \\text{Октаэдр } (6\\text{ вершин},\\,12\\text{ рёбер})$"
+  },
+  {
+    id: "peel-paragraph",
+    term: "Академический параграф PEEL",
+    aliases: ["PEEL", "PEEL-параграф", "PEEL-абзац", "академический параграф", "формула PEEL"],
+    subjectId: "english",
+    definition: "Четырёхшаговая структура академического абзаца (4–5 предложений, 90–110 слов, 10–12 мин): Point (тезис) → Explanation (объяснение причины/механизма) → Example (конкретный пример) → Link (мини-вывод). Гарантирует единство мысли, связность и соответствие критериям Writing.",
+    formula: "`P` (1 предл.) $\\to$ `E` (1–2 предл.) $\\to$ `E` (1 предл.) $\\to$ `L` (1 предл.)"
+  },
+  {
+    id: "topic-sentence",
+    term: "Topic Sentence (тезисное предложение)",
+    aliases: ["Topic Sentence", "тезисное предложение", "главная мысль абзаца"],
+    subjectId: "english",
+    definition: "Первое предложение академического абзаца (слой P в PEEL), которое чётко и без общих фраз обозначает единственную главную мысль всего абзаца. Все последующие предложения должны развивать строго его.",
+    formula: "`One major advantage / drawback of X is that ...`"
+  },
+  {
+    id: "ielts-distractor",
+    term: "Distractor (ловушка спикера в IELTS Listening)",
+    aliases: ["Distractor", "Distractors", "дистрактор", "дистракторы", "ловушка спикера"],
+    subjectId: "english",
+    definition: "Намеренно названный спикером неверный вариант (время, цена, буква, мнение), который тут же отменяется или исправляется с помощью маркеров смены мысли: `but`, `however`, `actually`, `oh wait`, `sorry`, `instead`.",
+    formula: "`Ложный факт` + (`but / actually / oh wait / sorry`) $\\to$ `Верный ответ`"
+  },
+  {
+    id: "listening-prediction",
+    term: "Prediction (предсказание при аудировании)",
+    aliases: ["Prediction", "навык предсказания", "предсказание при аудировании"],
+    subjectId: "english",
+    definition: "Обязательная работа с бланком IELTS Listening за 30 секунд до старта записи: подчёркивание ключевых слов, проверка `WORD LIMIT` и определение части речи/типа данных для каждого пропуска (существительное, число, прилагательное, имя по буквам).",
+    formula: "`30 сек до записи` $\\to$ `keywords` + `часть речи пропуска` + `WORD LIMIT`"
+  },
+  {
+    id: "academic-collocation",
+    term: "Академическая коллокация (Collocation)",
+    aliases: ["collocation", "collocations", "коллокация", "коллокации", "устойчивое словосочетание"],
+    subjectId: "english",
+    definition: "Естественное устойчивое сочетание слов, привычное для носителей языка (например, `broadens the mind`, `blur the boundaries`, `derive fulfilment`, `resolve a misunderstanding`). Точные коллокации — ключевой фактор оценки Lexical Resource.",
+    formula: "`broadens the mind`, `blur the boundaries`, `derive fulfilment`"
+  },
+  {
+    id: "dependent-preposition",
+    term: "Зависимый предлог (Dependent Preposition)",
+    aliases: ["dependent prepositions", "зависимый предлог", "зависимые предлоги", "управление глаголов"],
+    subjectId: "english",
+    definition: "Фиксированный предлог, жёстко закреплённый за конкретным глаголом, прилагательным или существительным и не совпадающий дословно с русским языком. В Unit 3–4 учебника критичны пары `depend on`, `responsible for`, `fluency in`, `motivated by`, `experience of`, `prospects for`, `enquire about`.",
+    formula: "`depend on`, `responsible for`, `fluency in`, `motivated by`"
   }
 ];

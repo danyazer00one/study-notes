@@ -1359,5 +1359,214 @@ window.PRACTICE_BANK.push(
       }
     ],
     answer: "1) **3**; 2) **15**; 3) **0** при нечётном $n$; $\\dfrac{n!}{2^{n/2}(n/2)!} = (n - 1)!!$ при чётном $n$."
+  },
+  {
+    id: "eng-kr-1712-p1",
+    subjectId: "english",
+    groupTitle: "КР 17.12: Academic PEEL Paragraph & IELTS Listening (Units 1–4)",
+    examType: "КР 17.12",
+    tags: ["КР 17.12", "PEEL", "Unit 1 Personality"],
+    title: "Unit 1 (Personality): PEEL-параграф о тестах личности при приёме на работу (A2+/B1)",
+    difficulty: "экзамен",
+    source: "English/Dec 17.docx + New Language Leader Intermediate Unit 1 (pp. 8, 126)",
+    condition:
+      "Напишите один академический абзац по формуле **PEEL** (**4–5 предложений, 90–110 слов, 10–12 минут**, без сокращений) на тему Unit 1:\n" +
+      "**Should companies rely on personality tests when hiring new employees?** *(Уровень A2+/B1: опора на Present Simple, `should / may` и 1 простой пассив `should only be used`.)*",
+    hint1:
+      "**План (2–3 мин на черновике):**\n" +
+      "- **Main Idea (P):** Компаниям не стоит полагаться только на тесты личности при найме, потому что тесты не показывают всё о человеке.\n" +
+      "- **Why (E):** Короткие опросники упрощают характер, а кандидаты часто выбирают «вежливые» ответы вместо честных; из-за этого работодатели упускают надёжных и трудолюбивых, но тихих специалистов.\n" +
+      "- **Example (E):** Застенчивый программист может получить низкий балл за командность, но при этом аккуратно сдавать все проекты и хорошо помогать коллегам.\n" +
+      "- **Link (L):** Поэтому тесты личности должны использоваться только вместе с живым собеседованием.",
+    hint2:
+      "**Целевая лексика Unit 1 с переводом + связки PEEL:** `reliable` (надёжный), `cautious` (осторожный), `hard-working` (трудолюбивый), `quiet` (тихий), `reserved` (сдержанный), `shy` (застенчивый). Связки: `This is because ...`, `As a result, ...`, `For instance, ...`, `Therefore, ...`. Пассивная вставка: `should only be used` (`should + be + V3`). Полные формы: `should not`, `do not` (без сокращений!).",
+    steps: [
+      {
+        action: "Пишем **Point (P)** в простом Present Simple + `should not`: `Companies should not rely only on personality tests when they hire new employees because tests do not show everything about a person.`",
+        why: "Простой и надёжный синтаксис уровня A2+/B1 без сокращений (`should not`, `do not`) сразу даёт прямой ответ на вопрос задания."
+      },
+      {
+        action: "Раскрываем **Explanation (E)** в 2 предложениях: `This is because short questionnaires make human character look too simple, and candidates often choose polite answers instead of honest ones. As a result, good employers may miss reliable, cautious, and hard-working specialists who simply look quiet or reserved on paper.`",
+        why: "Опора на Present Simple и `may` исключает путаницу во временах, а 5 прилагательных Unit 1 (`reliable, cautious, hard-working, quiet, reserved`) обеспечивают высокий Lexical Resource."
+      },
+      {
+        action: "Приводим конкретный **Example (E)**: `For instance, a shy programmer may get a low score for teamwork, yet still complete every project carefully and support colleagues well.`",
+        why: "Понятный пример с `may` + контрастом `yet` (и всё же) доказывает тезис на практике без тяжёлых конструкций."
+      },
+      {
+        action: "Закрываем **Link (L)** с простым пассивом и проверяем критерии: `Therefore, personality tests should only be used together with a real interview.` Объём: **97 слов, 5 предложений**, 0 сокращений.",
+        why: "Модальный пассив `should only be used` (`should + be + V3`) усиливает Grammatical Range, а синонимы `companies → employers`, `employees → candidates → specialists` убирают повторы."
+      }
+    ],
+    answer:
+      "**[P]** Companies should not rely only on personality tests when they hire new employees because tests do not show everything about a person. **[E]** This is because short questionnaires make human character look too simple, and candidates often choose polite answers instead of honest ones. As a result, good employers may miss reliable, cautious, and hard-working specialists who simply look quiet or reserved on paper. **[E]** For instance, a shy programmer may get a low score for teamwork, yet still complete every project carefully and support colleagues well. **[L]** Therefore, personality tests should only be used together with a real interview. *(97 слов, 5 предложений, 0 сокращений.)*"
+  },
+  {
+    id: "eng-kr-1712-p2",
+    subjectId: "english",
+    groupTitle: "КР 17.12: Academic PEEL Paragraph & IELTS Listening (Units 1–4)",
+    examType: "КР 17.12",
+    tags: ["КР 17.12", "PEEL", "Unit 2 Travel"],
+    title: "Unit 2 (Travel): PEEL-параграф о поездках в одиночку vs в группе (A2+/B1)",
+    difficulty: "экзамен",
+    source: "English/Dec 17.docx + English/English_HW_10Dec.html + Unit 2 (pp. 16, 128)",
+    condition:
+      "Напишите один академический абзац по формуле **PEEL** (**4–5 предложений, 90–110 слов, 10–12 минут**, без сокращений) на тему Unit 2:\n" +
+      "**Is travelling on one's own more beneficial than travelling in a group?** *(В отличие от Карточки 4 про фильмы, сравните именно одиночные и групповые поездки в чистом стиле A2+/B1.)*",
+    hint1:
+      "**План (2–3 мин на черновике):**\n" +
+      "- **Main Idea (P):** Путешествия в одиночку часто полезнее для личного развития, чем групповые поездки.\n" +
+      "- **Why (E):** Соло-путешественники ни от кого не зависят, свободно выбирают маршрут и не тратят время на споры; поэтому они охотнее общаются с местными и становятся самостоятельными.\n" +
+      "- **Example (E):** Студент, путешествующий один по Италии, может заходить в тихие местные кафе вместо переполненных туристических ловушек.\n" +
+      "- **Link (L):** Таким образом, хотя у соло-поездок есть вопросы безопасности, они отлично развивают уверенность в себе.",
+    hint2:
+      "**Целевая лексика Unit 2 с переводом + связки PEEL:** `on one's own` (в одиночку), `trip` (поездка), `depend on` (зависеть от), `destination` (пункт назначения), `time-consuming` (отнимающий много времени), `be inclined to` (быть склонным), `become independent` (стать самостоятельным), `tourist trap` (туристическая ловушка), `safety concerns` (опасения за безопасность), `self-confidence` (уверенность в себе). Связки: `Because ...`, `As a result, ...`, `For example, ...`, `Thus, although ...`. Полная форма: `do not depend`!",
+    steps: [
+      {
+        action: "Пишем **Point (P)**: `Travelling on one's own is often more useful for personal growth than going on a group trip.`",
+        why: "Простая конструкция сравнения (`more useful ... than`) с корректным словом `a group trip` (а не `a travel`)."
+      },
+      {
+        action: "Раскрываем **Explanation (E)** в 2 предложениях в Present Simple + `can`: `Because solo travellers do not depend on other people, they can choose any destination freely and avoid time-consuming arguments about daily plans. As a result, they are more inclined to talk to local residents, practise a foreign language, and become truly independent.`",
+        why: "Точно сохранён зависимый предлог `depend on` без сокращения (`do not`), а связка `As a result,` ведёт к коллокациям `be inclined to` и `become independent`."
+      },
+      {
+        action: "Приводим конкретный **Example (E)**: `For example, a student who travels alone in Italy can visit quiet local cafes instead of crowded tourist traps.`",
+        why: "Короткое живое предложение уровня A2+/B1 с `-s` (`travels` после `a student`), `can visit` и фразой `tourist traps` из `vocabulary.md`."
+      },
+      {
+        action: "Закрываем **Link (L)** с уступкой `although` и проверяем критерии: `Thus, although solo travel brings some safety concerns, it remains a great way to build self-confidence.` Объём: **94 слова, 5 предложений**, 0 сокращений.",
+        why: "Слово `solo travel` стоит без артикля `a`, глагол `brings` и `remains` согласованы с ед. ч., а `safety concerns` и `self-confidence` взяты прямо из ДЗ `10 Dec`."
+      }
+    ],
+    answer:
+      "**[P]** Travelling on one's own is often more useful for personal growth than going on a group trip. **[E]** Because solo travellers do not depend on other people, they can choose any destination freely and avoid time-consuming arguments about daily plans. As a result, they are more inclined to talk to local residents, practise a foreign language, and become truly independent. **[E]** For example, a student who travels alone in Italy can visit quiet local cafes instead of crowded tourist traps. **[L]** Thus, although solo travel brings some safety concerns, it remains a great way to build self-confidence. *(94 слова, 5 предложений, 0 сокращений.)*"
+  },
+  {
+    id: "eng-kr-1712-p3",
+    subjectId: "english",
+    groupTitle: "КР 17.12: Academic PEEL Paragraph & IELTS Listening (Units 1–4)",
+    examType: "КР 17.12",
+    tags: ["КР 17.12", "PEEL", "Unit 3 Work"],
+    title: "Unit 3 (Work): PEEL-параграф о факторах удовлетворённости работой (A2+/B1)",
+    difficulty: "экзамен",
+    source: "English/Dec 17.docx + English/English_HW_26Nov.html + Unit 3 (pp. 26–27, 130)",
+    condition:
+      "Напишите один академический абзац по формуле **PEEL** (**4–5 предложений, 90–110 слов, 10–12 минут**, без сокращений) на тему Unit 3:\n" +
+      "**Is a high salary the most important factor in achieving long-term job satisfaction?** *(Отдельный ракурс Unit 3 без повторения удалённой работы из Карточек 2 и 5; чистый уровень A2+/B1.)*",
+    hint1:
+      "**План (2–3 мин на черновике):**\n" +
+      "- **Main Idea (P):** Хотя деньги важны, интересные ежедневные задачи важнее для долгосрочной удовлетворённости работой, чем одна высокая зарплата.\n" +
+      "- **Why (E):** Работники с монотонной и однообразной работой быстро теряют энергию даже при годовой премии; большинство сотрудников мотивированы увлекательной работой, самореализацией и перспективами роста.\n" +
+      "- **Example (E):** Многие опытные менеджеры уходят со стрессовой корпоративной работы на чуть меньшую зарплату ради приятной командной работы и гибкого графика.\n" +
+      "- **Link (L):** Поэтому компании, которые хотят удержать хороших сотрудников, должны предлагать осмысленную работу вместе со справедливой оплатой.",
+    hint2:
+      "**Целевая лексика Unit 3 с переводом + связки PEEL:** `job satisfaction` (удовлетворённость работой), `monotonous` (монотонный), `repetitive` (однообразный), `annual bonus` (годовая премия), `motivated by` (мотивированный чем-то — пассив + предлог `by`!), `stimulating` (увлекательный), `fulfilment` (самореализация), `prospects for` (перспективы для), `stressful` (стрессовый), `rewarding` (приносящий отдачу), `flexible` (гибкий). Связки: `Although ...`, `This is because ...`, `Consequently, ...`, `For instance, ...`, `Therefore, ...`.",
+    steps: [
+      {
+        action: "Пишем **Point (P)** с `Although`: `Although money is important, interesting daily tasks matter more for long-term job satisfaction than a high salary alone.`",
+        why: "Простая, но грамотная конструкция `Although ..., ...` в Present Simple (`money is`, `tasks matter`)."
+      },
+      {
+        action: "Раскрываем **Explanation (E)** в 2 предложениях с пассивом `are motivated by`: `This is because workers who do monotonous and repetitive jobs quickly lose energy, even if they get a big annual bonus. Consequently, most employees are strongly motivated by stimulating work that brings real fulfilment and offers clear prospects for career growth.`",
+        why: "Конструкция `are strongly motivated by` (`are + V3 + by`) тренирует сразу пассивный залог и зависимый предлог Unit 3 (`motivated by`, `prospects for`, p. 130)."
+      },
+      {
+        action: "Приводим конкретный **Example (E)**: `For instance, many experienced managers leave stressful corporate jobs for slightly lower pay when another company offers rewarding teamwork and flexible hours.`",
+        why: "Понятный пример без сложных оборотов включает ещё 3 прилагательных учебника (`stressful, rewarding, flexible`)."
+      },
+      {
+        action: "Закрываем **Link (L)** и проверяем критерии: `Therefore, companies that want to keep skilled staff should provide meaningful work alongside fair pay.` Объём: **96 слов, 5 предложений**, 0 сокращений.",
+        why: "Разнообразные синонимы (`money → salary → annual bonus → pay`, `workers → employees → managers → staff`) дают высокий Lexical Resource даже на доступной лексике A2+/B1."
+      }
+    ],
+    answer:
+      "**[P]** Although money is important, interesting daily tasks matter more for long-term job satisfaction than a high salary alone. **[E]** This is because workers who do monotonous and repetitive jobs quickly lose energy, even if they get a big annual bonus. Consequently, most employees are strongly motivated by stimulating work that brings real fulfilment and offers clear prospects for career growth. **[E]** For instance, many experienced managers leave stressful corporate jobs for slightly lower pay when another company offers rewarding teamwork and flexible hours. **[L]** Therefore, companies that want to keep skilled staff should provide meaningful work alongside fair pay. *(96 слов, 5 предложений, 0 сокращений.)*"
+  },
+  {
+    id: "eng-kr-1712-p4",
+    subjectId: "english",
+    groupTitle: "КР 17.12: Academic PEEL Paragraph & IELTS Listening (Units 1–4)",
+    examType: "КР 17.12",
+    tags: ["КР 17.12", "PEEL", "Unit 4 Language"],
+    title: "Unit 4 (Language): PEEL-параграф о защите локальных языков с If / Unless и Passive (A2+/B1)",
+    difficulty: "экзамен",
+    source: "English/Dec 17.docx + New Language Leader Intermediate Unit 4 (pp. 37–39, 132)",
+    condition:
+      "Напишите один академический абзац по формуле **PEEL** (**4–5 предложений, 90–110 слов, 10–12 минут**, без сокращений) на тему Unit 4 (p. 37, ex. 7):\n" +
+      "**Should governments protect local languages against the rapid growth of global English?** *(Отработайте на чистом A2+/B1 грамматику Unit 4: `If + Present Simple, will + V1` и `Unless + Present Simple Passive, will + V1`!)*",
+    hint1:
+      "**План (2–3 мин на черновике):**\n" +
+      "- **Main Idea (P):** Государства должны активно защищать местные языки, потому что быстрый рост глобального английского ставит культурную идентичность под угрозу.\n" +
+      "- **Why (E):** Если молодёжь будет учить только международный второй язык ради карьеры, региональные диалекты и родные традиции постепенно отстанут и исчезнут, а будущие поколения потеряют важные исторические знания.\n" +
+      "- **Example (E):** Двуязычные школы в Уэльсе и Ирландии помогают ученикам учить родной язык вместе с английским без вреда для экзаменов.\n" +
+      "- **Link (L):** Если местные языки не поддерживаются государством (`unless ... are supported`), ценное культурное наследие в итоге исчезнет.",
+    hint2:
+      "**Целевая лексика Unit 4 с переводом + грамматика:** `second language` (второй язык), `dialects` (диалекты), `native` (родной), `fall behind` (отставать), `bilingual` (двуязычный), `take up` (начать учить/заниматься). Грамматика (p. 132): `If + Present Simple, will + V1` (БЕЗ `will` после `if`!) и `unless local languages are supported` (Present Simple Passive `are + V3`, БЕЗ `not` после `unless`!). Связки: `As a result,`, `For instance,`, `Clearly,`.",
+    steps: [
+      {
+        action: "Пишем **Point (P)**: `Governments should actively protect local languages because the rapid growth of global English puts cultural identity at risk.`",
+        why: "Ясный тезис в Present Simple + `should` (`growth puts` с окончанием `-s`)."
+      },
+      {
+        action: "Раскрываем **Explanation (E)** с First Conditional: `If young people only study an international second language for their future career, regional dialects and native traditions will slowly fall behind and disappear. As a result, future generations may lose important historical knowledge and unique national stories.`",
+        why: "После `If` стоит строго Present Simple (`study`), а `will` стоит во второй части (`will slowly fall behind`); вшиты 4 единицы Unit 4 (`second language, dialects, native, fall behind`)."
+      },
+      {
+        action: "Приводим конкретный **Example (E)**: `For instance, bilingual schools in Wales and Ireland help students take up their native language alongside English without hurting their exam results.`",
+        why: "Простой Present Simple (`schools help`) без лишних сложностей + конкретные страны + `bilingual` и `take up` (p. 37)."
+      },
+      {
+        action: "Закрываем **Link (L)** сочетанием `Unless` + Passive Voice: `Clearly, unless local languages are supported by the government, valuable cultural heritage will eventually disappear.` Объём: **93 слова, 5 предложений**, 0 сокращений.",
+        why: "Конструкция `unless local languages are supported` проверяет сразу два ваших главных фокуса из `MY_GAPS.md`: First Conditional (без `not` и `will` после `unless`) и Present Simple Passive (`are + V3`)."
+      }
+    ],
+    answer:
+      "**[P]** Governments should actively protect local languages because the rapid growth of global English puts cultural identity at risk. **[E]** If young people only study an international second language for their future career, regional dialects and native traditions will slowly fall behind and disappear. As a result, future generations may lose important historical knowledge and unique national stories. **[E]** For instance, bilingual schools in Wales and Ireland help students take up their native language alongside English without hurting their exam results. **[L]** Clearly, unless local languages are supported by the government, valuable cultural heritage will eventually disappear. *(93 слова, 5 предложений, 0 сокращений.)*"
+  },
+  {
+    id: "eng-kr-1712-p5",
+    subjectId: "english",
+    groupTitle: "КР 17.12: Academic PEEL Paragraph & IELTS Listening (Units 1–4)",
+    examType: "КР 17.12",
+    tags: ["КР 17.12", "IELTS Listening", "Distractors"],
+    title: "IELTS Listening: тренажёр на 5 типовых ловушек (Parts 1–4)",
+    difficulty: "средняя",
+    source: "English/Dec 17.docx (Этапы 1–4 подготовки к Listening)",
+    condition:
+      "Разберите 5 мини-ситуаций формата IELTS Listening (`NO MORE THAN TWO WORDS AND/OR A NUMBER` — не более 2 слов и/или числа) и запишите точный ответ:\n" +
+      "1. *(Part 1 — Distractor на цене):* `Monthly gym fee: £____` *(Месячный абонемент)*. Аудио: *«The standard rate used to be £50, actually for students it is £15 a month — oh wait, that was last term, from January it is £18.»*\n" +
+      "2. *(Part 1 — Spelling):* `Street name: ______ Road` *(Название улицы)*. Аудио: *«I live at 24 G-I-L-L-E-S... sorry, J at the beginning, J-I-L-L-E-S, double L.»*\n" +
+      "3. *(Part 2 — Map labelling / карта):* Вход в парк внизу. Аудио: *«Go straight past the fountain, turn left at the rose garden, and the cafe is directly opposite the lake, not next to the main gate.»* Где расположено кафе?\n" +
+      "4. *(Part 3 — Смена мнения + синоним):* Вопрос: `What do BOTH students agree to cut from the presentation?` *(Что ОБА студента согласны убрать?)* Аудио: *«A: Should we remove the budget table? B: No, the tutor wants figures. How about the long historical background? A: I liked that part, actually you are right, it takes too much time — let us drop the history section.»*\n" +
+      "5. *(Part 4 — Word Limit & Plural / число):* `The study tracked behaviour in several urban ______.` *(Исследование отслеживало поведение в нескольких городских...)* Аудио: *«Researchers monitored daily movement across many large city parks.»*",
+    hint1:
+      "В каждом пункте сначала назовите тип ловушки из `Dec 17.docx`: 1) двойная отмена цены (`used to be` = раньше было, `oh wait` = ой, погодите); 2) путаница `G/J` и `double L`; 3) отрицание неверного ориентира (`not next to...` = не рядом с...); 4) нужны слова, с которыми согласились **оба** студента; 5) слово `several` (несколько) требует **множественного числа (`-s`)**.",
+    hint2:
+      "Проверьте маркеры смены мысли (`actually` — на самом деле, `oh wait` — ой погодите, `sorry` — простите, `actually you are right` — вообще-то ты прав) и синоним `urban` (городской) ↔ `city` (город): значит слово `city` в пропуск дублировать нельзя — получится повтор `urban city parks`!",
+    steps: [
+      {
+        action: "Пункт 1 (Part 1 — цена): отбрасываем старую цену `£50` (`used to be`) и прошлый семестр `£15` (`oh wait, that was last term`), остаётся актуальная цена `18` (знак `£` уже напечатан в бланке).",
+        why: "Двойной Distractor + опасная пара `15` (*fifteen*) / `50` (*fifty*); записываем только число `18`."
+      },
+      {
+        action: "Пункт 2 (Part 1 — spelling): ловим поправку `sorry, J at the beginning` и `double L` → `Jilles` (слово `Road` уже стоит в бланке).",
+        why: "Буквы `G` [dʒiː] и `J` [dʒeɪ] регулярно путают; любая опечатка в фамилии или улице даёт 0 баллов."
+      },
+      {
+        action: "Пункт 3 (Part 2 — карта): идём прямо мимо фонтана (`past the fountain`), поворачиваем налево у розария (`turn left at the rose garden`) и ставим точку **напротив озера** (`opposite the lake`), игнорируя ловушку `not next to the main gate`.",
+        why: "Спикер специально называет соседний объект с частицей `not`, чтобы сбить тех, кто реагирует на первое знакомое слово."
+      },
+      {
+        action: "Пункт 4 (Part 3 — согласие + синоним): таблицу бюджета отклонил студент B (`No, the tutor wants figures`), а про историческую часть студент A поменял мнение (`actually you are right ... let us drop`) → `historical background` (или `history section`).",
+        why: "В Part 3 важно слушать итоговое согласие обоих спикеров (`drop` = синоним слова `cut` из вопроса)."
+      },
+      {
+        action: "Пункт 5 (Part 4 — синоним + множественное число): `urban` уже заменяет `city`, а `several` (несколько) требует мн. ч. → пишем `parks` (1 слово; `park` без `-s` нарушит грамматику, а `city parks` даст повтор `urban city parks`).",
+        why: "После переноса всегда проверяйте окончание `-s` и то, как ваш ответ читается внутри готового предложения бланка."
+      }
+    ],
+    answer:
+      "1) `18` (после `£`); 2) `Jilles` (перед `Road`); 3) точка **напротив озера** (`opposite the lake`, слева после розария); 4) `historical background` / `history section`; 5) `parks` (обязательно во мн. ч. с `-s` после `several`, без повтора `city`)."
   }
 );

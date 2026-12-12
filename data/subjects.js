@@ -112,13 +112,16 @@ window.STUDY_SUBJECTS = [
     id: "english",
     name: "English",
     fullName: "Английский язык",
-    lecturer: "",
+    lecturer: "Виглецов С.Г.",
     folder: "English/",
-    description: "Словарь, инструкции и домашние задания (ноябрь–декабрь).",
+    description: "Подготовка к КР 17 декабря: New Language Leader Intermediate (Units 1–4: Personality, Travel, Work, Language), IELTS Listening (Parts 1–4, Distractors) и Academic PEEL Paragraph.",
     discoveredSources: [
+      { id: "eng-kr-1712", title: "КР 17.12 (сайт): IELTS Listening, PEEL Paragraph и Units 1–4", path: "study-hub/data/notes/english-kr-1712.js" },
+      { id: "eng-dec17", title: "Регламент КР 17 декабря (Dec 17.docx)", path: "English/Dec 17.docx" },
+      { id: "eng-book", title: "Учебник New Language Leader Intermediate (Units 1–4, pp. 6–45, 126–133)", path: "English/New_Language_Leader_Intermediate_Coursebook.pdf" },
       { id: "eng-vocab", title: "Словарь (vocabulary.md)", path: "English/vocabulary.md" },
       { id: "eng-instr", title: "Инструкции (INSTRUCTIONS.md)", path: "English/INSTRUCTIONS.md" },
-      { id: "eng-hw", title: "Домашние задания (12 Nov, 19 Nov, 26 Nov, 03 Dec)", path: "English/English_HW_03Dec.html" }
+      { id: "eng-hw", title: "Домашние задания (12 Nov, 19 Nov, 26 Nov, 03 Dec, 10 Dec)", path: "English/English_HW_10Dec.html" }
     ]
   }
 ];

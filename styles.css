@@ -35,6 +35,7 @@
   --rgb-thm: 245, 158, 11;
   --rgb-int: 52, 211, 153;
   --rgb-trap: 248, 113, 113;
+  --rgb-proof: 167, 139, 250;
   --rgb-yellow: 251, 191, 36;
   --rgb-page: 16, 19, 27;
   --rgb-border: 38, 46, 64;
@@ -1343,6 +1344,164 @@ details.spoiler[open] > summary::before {
   border-top: 1px solid var(--border);
 }
 
+/* Панель фильтров, счётчик и генератор случайного билета во вкладке «Контрольные» */
+.practice-toolbar {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.practice-toolbar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.practice-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+  flex: 1 1 200px;
+}
+
+.practice-progress-text {
+  font-size: 0.88rem;
+  color: var(--text-main);
+}
+
+.practice-progress-pct {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.practice-progress-bar {
+  width: 100%;
+  max-width: 260px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.practice-progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--c-int);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.practice-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.practice-ticket-btn {
+  border-color: rgba(var(--rgb-proof), 0.55);
+  background: rgba(var(--rgb-proof), 0.14);
+  color: var(--text-main);
+  font-weight: 500;
+}
+
+.practice-ticket-btn:hover {
+  background: rgba(var(--rgb-proof), 0.24);
+  border-color: var(--c-proof);
+}
+
+.practice-ticket-btn[aria-pressed="true"] {
+  background: rgba(var(--rgb-proof), 0.22);
+  border-color: var(--c-proof);
+  color: var(--text-main);
+}
+
+.practice-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.practice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.practice-chip:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+
+.practice-chip.is-active {
+  background: rgba(var(--rgb-def), 0.16);
+  border-color: var(--c-def);
+  color: var(--c-def-text);
+  font-weight: 500;
+}
+
+.practice-chip--unsolved.is-active {
+  background: rgba(var(--rgb-thm), 0.16);
+  border-color: var(--c-thm);
+  color: var(--c-thm-text);
+}
+
+.practice-chip-count {
+  font-size: 0.74rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.practice-ticket-banner {
+  background: rgba(var(--rgb-proof), 0.1);
+  border: 1px solid rgba(var(--rgb-proof), 0.45);
+  border-left: 4px solid var(--c-proof);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 18px;
+}
+
+.practice-ticket-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.practice-ticket-meta {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.practice-tag-badge {
+  color: var(--c-def-text);
+  border-color: rgba(var(--rgb-def), 0.35);
+  background: rgba(var(--rgb-def), 0.08);
+}
+
 /* Адаптивность */
 @media (max-width: 1120px) {
   .workspace {
@@ -1421,6 +1580,7 @@ html[data-theme="paper"] {
   --rgb-thm: 180, 83, 9;
   --rgb-int: 4, 120, 87;
   --rgb-trap: 220, 38, 38;
+  --rgb-proof: 109, 40, 217;
   --rgb-yellow: 161, 98, 7;
   --rgb-page: 246, 244, 238;
   --rgb-border: 221, 214, 199;

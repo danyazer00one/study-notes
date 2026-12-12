@@ -3,6 +3,21 @@
 
   var PRACTICE_STORAGE_KEY = "studyHub.practice.v1";
 
+  // Состояние фильтров и случайного билета хранится строго раздельно по каждому subjectId
+  var uiBySubject = {};
+
+  function getSubjectUi(subjectId) {
+    var key = subjectId || "__none__";
+    if (!uiBySubject[key]) {
+      uiBySubject[key] = {
+        activeTag: "all",
+        unsolvedOnly: false,
+        ticketIds: null
+      };
+    }
+    return uiBySubject[key];
+  }
+
   function loadPracticeState() {
     try {
       return JSON.parse(localStorage.getItem(PRACTICE_STORAGE_KEY) || "{}");
@@ -17,38 +32,332 @@
     } catch (_) {}
   }
 
+  function isProofTask(task) {
+    if (!task) return false;
+    if (task.isProof === true) return true;
+    var exam = String(task.examType || "").toLowerCase();
+    if (exam.indexOf("билет теории") !== -1 || exam.indexOf("доказатель") !== -1) {
+      return true;
+    }
+    if (Array.isArray(task.tags)) {
+      for (var i = 0; i < task.tags.length; i++) {
+        var tg = String(task.tags[i] || "").toLowerCase();
+        if (tg === "билет теории" || tg === "билеты теории" || tg === "доказательство" || tg === "теория") {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function getTaskTags(task) {
+    var list = [];
+    var seen = {};
+    function add(raw) {
+      var s = String(raw || "").trim();
+      if (!s) return;
+      var low = s.toLowerCase();
+      if (seen[low]) return;
+      seen[low] = true;
+      list.push(s);
+    }
+    if (task.examType) add(task.examType);
+    if (Array.isArray(task.tags)) {
+      task.tags.forEach(add);
+    }
+    if (isProofTask(task) && !seen["билет теории"]) {
+      add("Билет теории");
+    }
+    return list;
+  }
+
+  function taskHasTag(task, targetTag) {
+    var low = String(targetTag || "").toLowerCase();
+    var tags = getTaskTags(task);
+    for (var i = 0; i < tags.length; i++) {
+      if (tags[i].toLowerCase() === low) return true;
+    }
+    return false;
+  }
+
+  function shuffleCopy(arr) {
+    var copy = arr.slice();
+    for (var i = copy.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function pickPrioritized(pool, count, state) {
+    var unsolved = shuffleCopy(pool.filter(function (t) { return state[t.id] !== "solved"; }));
+    var solved = shuffleCopy(pool.filter(function (t) { return state[t.id] === "solved"; }));
+    return unsolved.concat(solved).slice(0, count);
+  }
+
+  function generateRandomTicket(subjectTasks, state, prevIds) {
+    if (!subjectTasks || subjectTasks.length === 0) return [];
+
+    var proofs = subjectTasks.filter(isProofTask);
+    var problems = subjectTasks.filter(function (t) { return !isProofTask(t); });
+
+    function buildOnce() {
+      var picked = [];
+      if (proofs.length > 0 && problems.length > 0) {
+        picked = picked.concat(pickPrioritized(proofs, 1, state));
+        picked = picked.concat(pickPrioritized(problems, 2, state));
+      } else {
+        picked = pickPrioritized(subjectTasks, Math.min(3, subjectTasks.length), state);
+      }
+      return picked.map(function (t) { return t.id; });
+    }
+
+    var ids = buildOnce();
+    if (prevIds && prevIds.length === ids.length && subjectTasks.length > ids.length) {
+      var prevKey = prevIds.slice().sort().join("|");
+      for (var attempt = 0; attempt < 5; attempt++) {
+        if (ids.slice().sort().join("|") !== prevKey) break;
+        ids = buildOnce();
+      }
+    }
+    return ids;
+  }
+
+  function matchesSearch(task, query) {
+    if (!query) return true;
+    var q = query.toLowerCase();
+    var hay = [
+      task.title,
+      task.groupTitle,
+      task.condition,
+      task.source,
+      task.answer,
+      task.examType,
+      Array.isArray(task.tags) ? task.tags.join(" ") : ""
+    ].join(" ").toLowerCase();
+    return hay.indexOf(q) !== -1;
+  }
+
   function renderPracticeView(container, ctx) {
     var allTasks = Array.isArray(window.PRACTICE_BANK) ? window.PRACTICE_BANK : [];
     var state = loadPracticeState();
 
     var isGlobalSearch = Boolean(ctx.searchQuery) && ctx.searchScope === "all";
+    var activeSubjectId = ctx.activeSubject || "";
+    var subjUi = getSubjectUi(activeSubjectId);
 
-    var filtered = allTasks.filter(function (task) {
+    // Строго отбираем задачи только активного предмета (без утечки других предметов)
+    var subjectTasks = allTasks.filter(function (task) {
       if (task.category === "seminar" || task.category === "homework") {
         return false;
       }
-      if (!isGlobalSearch && ctx.activeSubject && task.subjectId !== ctx.activeSubject) {
-        return false;
-      }
-      if (ctx.searchQuery) {
-        var q = ctx.searchQuery.toLowerCase();
-        var hay = [task.title, task.groupTitle, task.condition, task.source, task.answer, task.examType]
-          .join(" ")
-          .toLowerCase();
-        if (hay.indexOf(q) === -1) return false;
-      }
-      return true;
+      return Boolean(activeSubjectId) && task.subjectId === activeSubjectId;
     });
+
+    // Собираем доступные чип-фильтры строго по задачам текущего предмета
+    var availableTags = [];
+    var tagCounts = {};
+    var tagSeen = {};
+    subjectTasks.forEach(function (t) {
+      getTaskTags(t).forEach(function (tg) {
+        var low = tg.toLowerCase();
+        if (!tagSeen[low]) {
+          tagSeen[low] = tg;
+          availableTags.push(tg);
+          tagCounts[low] = 0;
+        }
+        tagCounts[low] += 1;
+      });
+    });
+
+    // Если при смене предмета или изменении банка активного тега нет в текущем предмете — сброс
+    if (subjUi.activeTag !== "all" && !tagSeen[subjUi.activeTag.toLowerCase()]) {
+      subjUi.activeTag = "all";
+    }
+
+    // Проверяем валидность случайного билета строго в пределах subjectTasks
+    var subjectById = {};
+    subjectTasks.forEach(function (t) { subjectById[t.id] = t; });
+    if (Array.isArray(subjUi.ticketIds)) {
+      var validTicket = subjUi.ticketIds.filter(function (id) { return Boolean(subjectById[id]); });
+      subjUi.ticketIds = validTicket.length > 0 ? validTicket : null;
+    }
+
+    var isTicketMode = !isGlobalSearch && Array.isArray(subjUi.ticketIds) && subjUi.ticketIds.length > 0;
+
+    var filtered;
+    if (isGlobalSearch) {
+      filtered = allTasks.filter(function (task) {
+        if (task.category === "seminar" || task.category === "homework") return false;
+        return matchesSearch(task, ctx.searchQuery);
+      });
+    } else if (isTicketMode) {
+      filtered = subjUi.ticketIds
+        .map(function (id) { return subjectById[id]; })
+        .filter(function (t) { return Boolean(t) && matchesSearch(t, ctx.searchQuery); });
+    } else {
+      filtered = subjectTasks.filter(function (task) {
+        if (subjUi.unsolvedOnly && state[task.id] === "solved") return false;
+        if (subjUi.activeTag !== "all" && !taskHasTag(task, subjUi.activeTag)) return false;
+        if (!matchesSearch(task, ctx.searchQuery)) return false;
+        return true;
+      });
+    }
 
     container.innerHTML = "";
 
     var header = document.createElement("header");
     header.className = "note-header";
-    var subj = ctx.getSubjectById(ctx.activeSubject);
+    var subj = ctx.getSubjectById(activeSubjectId);
     header.innerHTML =
       "<h1>Контрольные и экзамены" + (!isGlobalSearch && subj ? " — " + ctx.escapeHtml(subj.name) : "") + "</h1>" +
-      "<p class=\"note-summary\">Реальные контрольные работы, рубежки и экзаменационные варианты с 3-ступенчатыми подсказками и полным разбором. Разборы семинаров и домашек находятся в библиотеке во вкладке «Конспекты».</p>";
+      "<p class=\"note-summary\">Реальные контрольные работы, задачи из задачников, билеты теории и варианты прошлых лет с 3-ступенчатыми подсказками и полным разбором. Разборы семинаров и домашек находятся в библиотеке во вкладке «Конспекты».</p>";
     container.appendChild(header);
+
+    // Счётчик, чип-фильтры и кнопка «Случайный билет» — строго в рамках активного subjectId
+    var progressTextEl = null;
+    var progressFillEl = null;
+
+    function updateProgressBar() {
+      if (!progressTextEl || !progressFillEl) return;
+      var total = subjectTasks.length;
+      var solvedCount = subjectTasks.filter(function (t) { return state[t.id] === "solved"; }).length;
+      var pct = total > 0 ? Math.round((solvedCount / total) * 100) : 0;
+      progressTextEl.innerHTML =
+        "<strong>Решено: " + solvedCount + " / " + total + "</strong>" +
+        (total > 0 ? " <span class=\"practice-progress-pct\">(" + pct + "%)</span>" : "");
+      progressFillEl.style.width = pct + "%";
+    }
+
+    if (!isGlobalSearch && subjectTasks.length > 0) {
+      var toolbar = document.createElement("section");
+      toolbar.className = "practice-toolbar";
+      toolbar.setAttribute("aria-label", "Фильтры и генератор билета");
+
+      var topRow = document.createElement("div");
+      topRow.className = "practice-toolbar-top";
+
+      var progWrap = document.createElement("div");
+      progWrap.className = "practice-progress";
+      progressTextEl = document.createElement("div");
+      progressTextEl.className = "practice-progress-text";
+      var bar = document.createElement("div");
+      bar.className = "practice-progress-bar";
+      progressFillEl = document.createElement("div");
+      progressFillEl.className = "practice-progress-fill";
+      bar.appendChild(progressFillEl);
+      progWrap.appendChild(progressTextEl);
+      progWrap.appendChild(bar);
+      updateProgressBar();
+
+      var actions = document.createElement("div");
+      actions.className = "practice-actions";
+
+      var ticketBtn = document.createElement("button");
+      ticketBtn.type = "button";
+      ticketBtn.className = "pill-btn practice-ticket-btn";
+      ticketBtn.setAttribute("aria-pressed", String(isTicketMode));
+      ticketBtn.textContent = isTicketMode ? "🔄 Другой билет" : "🎲 Случайный билет";
+      ticketBtn.title = "Собрать случайный мини-билет по предмету «" + (subj ? subj.name : "") + "» (теория + задачи)";
+      ticketBtn.addEventListener("click", function () {
+        subjUi.ticketIds = generateRandomTicket(subjectTasks, state, subjUi.ticketIds);
+        renderPracticeView(container, ctx);
+        ctx.renderMath(container);
+      });
+      actions.appendChild(ticketBtn);
+
+      if (isTicketMode) {
+        var exitTicketBtn = document.createElement("button");
+        exitTicketBtn.type = "button";
+        exitTicketBtn.className = "pill-btn";
+        exitTicketBtn.textContent = "✕ Все задачи";
+        exitTicketBtn.addEventListener("click", function () {
+          subjUi.ticketIds = null;
+          renderPracticeView(container, ctx);
+          ctx.renderMath(container);
+        });
+        actions.appendChild(exitTicketBtn);
+      }
+
+      topRow.appendChild(progWrap);
+      topRow.appendChild(actions);
+      toolbar.appendChild(topRow);
+
+      // Чип-фильтры (строго по задачам текущего subjectId)
+      var chipsRow = document.createElement("div");
+      chipsRow.className = "practice-chips";
+      chipsRow.setAttribute("role", "group");
+      chipsRow.setAttribute("aria-label", "Фильтры по типу заданий");
+
+      function makeChip(label, count, isActive, extraClass, onClick) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "practice-chip" + (extraClass ? " " + extraClass : "") + (isActive ? " is-active" : "");
+        btn.setAttribute("aria-pressed", String(isActive));
+        btn.innerHTML =
+          "<span>" + ctx.escapeHtml(label) + "</span>" +
+          "<span class=\"practice-chip-count\">" + count + "</span>";
+        btn.addEventListener("click", onClick);
+        return btn;
+      }
+
+      chipsRow.appendChild(
+        makeChip("Все", subjectTasks.length, !isTicketMode && subjUi.activeTag === "all" && !subjUi.unsolvedOnly, "", function () {
+          subjUi.ticketIds = null;
+          subjUi.activeTag = "all";
+          subjUi.unsolvedOnly = false;
+          renderPracticeView(container, ctx);
+          ctx.renderMath(container);
+        })
+      );
+
+      var unsolvedCount = subjectTasks.filter(function (t) { return state[t.id] !== "solved"; }).length;
+      chipsRow.appendChild(
+        makeChip("Нерешённые", unsolvedCount, !isTicketMode && subjUi.unsolvedOnly, "practice-chip--unsolved", function () {
+          subjUi.ticketIds = null;
+          subjUi.unsolvedOnly = !subjUi.unsolvedOnly;
+          renderPracticeView(container, ctx);
+          ctx.renderMath(container);
+        })
+      );
+
+      availableTags.forEach(function (tg) {
+        var low = tg.toLowerCase();
+        var active = !isTicketMode && subjUi.activeTag.toLowerCase() === low;
+        chipsRow.appendChild(
+          makeChip(tg, tagCounts[low] || 0, active, "", function () {
+            subjUi.ticketIds = null;
+            subjUi.activeTag = active ? "all" : tg;
+            renderPracticeView(container, ctx);
+            ctx.renderMath(container);
+          })
+        );
+      });
+
+      toolbar.appendChild(chipsRow);
+      container.appendChild(toolbar);
+    }
+
+    if (isTicketMode) {
+      var ticketProofs = filtered.filter(isProofTask).length;
+      var ticketProbs = filtered.length - ticketProofs;
+      var ticketParts = [];
+      if (ticketProofs > 0) ticketParts.push("теория/доказательства: " + ticketProofs);
+      if (ticketProbs > 0) ticketParts.push("практика: " + ticketProbs);
+
+      var banner = document.createElement("div");
+      banner.className = "practice-ticket-banner";
+      banner.innerHTML =
+        "<div class=\"practice-ticket-info\">" +
+        "<strong>🎲 Случайный билет — " + ctx.escapeHtml(subj ? subj.name : "") + "</strong>" +
+        "<span class=\"practice-ticket-meta\">" +
+        (ticketParts.length ? ticketParts.join(" • ") : "задач: " + filtered.length) +
+        " • Решай с чистого листа, не открывая подсказки сразу</span>" +
+        "</div>";
+      container.appendChild(banner);
+    }
 
     if (filtered.length === 0) {
       var empty = document.createElement("div");
@@ -57,22 +366,30 @@
         empty.innerHTML =
           "<h2>По запросу задач не найдено</h2>" +
           "<p>Попробуй изменить поисковый запрос или переключить область поиска.</p>";
+      } else if (subjectTasks.length > 0) {
+        empty.innerHTML =
+          "<h2>По выбранному фильтру задач нет</h2>" +
+          "<p>Все задачи в этой категории уже отмечены решёнными или не подходят под фильтр. Нажми «Все», чтобы вернуть полный список.</p>";
       } else {
         empty.innerHTML =
           "<h2>Контрольные по этому предмету ещё не добавлены</h2>" +
           "<p>Для предмета <strong>" + ctx.escapeHtml(subj ? subj.fullName : "") + "</strong> " +
-          "контрольные работы, рубежки и экзаменационные варианты появятся здесь, когда мы их разберём. Семинары и домашки смотри в левой панели «Библиотека».</p>";
+          "контрольные работы, задачи из задачников, билеты теории и экзаменационные варианты появятся здесь после заливки батчей. Семинары и домашки смотри в левой панели «Библиотека».</p>";
       }
       container.appendChild(empty);
       return;
     }
 
     var groups = {};
-    filtered.forEach(function (t) {
-      var g = t.groupTitle || "Задачи";
-      if (!groups[g]) groups[g] = [];
-      groups[g].push(t);
-    });
+    if (isTicketMode) {
+      groups["Ваш экзаменационный билет"] = filtered;
+    } else {
+      filtered.forEach(function (t) {
+        var g = t.groupTitle || "Задачи";
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(t);
+      });
+    }
 
     Object.keys(groups).forEach(function (groupTitle) {
       var sec = document.createElement("section");
@@ -81,9 +398,10 @@
       sec.appendChild(h2);
 
       groups[groupTitle].forEach(function (task) {
+        var proofMode = isProofTask(task);
         var card = document.createElement("article");
         card.className = "study-card";
-        card.setAttribute("data-kind", "algorithm");
+        card.setAttribute("data-kind", proofMode ? "proof" : "algorithm");
 
         var head = document.createElement("div");
         head.className = "card-head";
@@ -93,8 +411,8 @@
 
         var tag = document.createElement("span");
         tag.className = "kind-tag";
-        var tagPrefix = task.examType || "Задача";
-        tag.textContent = tagPrefix + (task.difficulty ? " • " + task.difficulty : "");
+        var tagPrefix = task.examType || (proofMode ? "Билет теории" : "Задача");
+        tag.textContent = (proofMode ? "🧩 " : "⚙️ ") + tagPrefix + (task.difficulty ? " • " + task.difficulty : "");
         titleWrap.appendChild(tag);
 
         var h3 = document.createElement("h3");
@@ -107,29 +425,47 @@
         doneBtn.className = "pill-btn";
         var isSolved = state[task.id] === "solved";
         doneBtn.setAttribute("aria-pressed", String(isSolved));
-        doneBtn.textContent = isSolved ? "✓ Решено" : "Отметить решённой";
+        doneBtn.textContent = isSolved ? "✓ Решено" : (proofMode ? "Отметить выученным" : "Отметить решённой");
         doneBtn.addEventListener("click", function () {
           var next = doneBtn.getAttribute("aria-pressed") !== "true";
           state[task.id] = next ? "solved" : "";
           savePracticeState(state);
           doneBtn.setAttribute("aria-pressed", String(next));
-          doneBtn.textContent = next ? "✓ Решено" : "Отметить решённой";
+          doneBtn.textContent = next ? "✓ Решено" : (proofMode ? "Отметить выученным" : "Отметить решённой");
+          updateProgressBar();
+          if (!isGlobalSearch && !isTicketMode && subjUi.unsolvedOnly && next) {
+            renderPracticeView(container, ctx);
+            ctx.renderMath(container);
+          }
         });
 
         head.appendChild(titleWrap);
         head.appendChild(doneBtn);
         card.appendChild(head);
 
-        if (task.source) {
-          var src = document.createElement("div");
-          src.className = "source-badges";
-          src.innerHTML = "<span class=\"source-badge\">Источник: " + ctx.escapeHtml(task.source) + "</span>";
-          card.appendChild(src);
+        var taskTags = getTaskTags(task);
+        if (task.source || taskTags.length > 0) {
+          var metaBadges = document.createElement("div");
+          metaBadges.className = "source-badges";
+          var badgesHtml = "";
+          if (task.source) {
+            badgesHtml += "<span class=\"source-badge\">Источник: " + ctx.escapeHtml(task.source) + "</span>";
+          }
+          taskTags.forEach(function (tg) {
+            if (task.examType && tg.toLowerCase() === String(task.examType).toLowerCase()) return;
+            badgesHtml += "<span class=\"source-badge practice-tag-badge\">#" + ctx.escapeHtml(tg) + "</span>";
+          });
+          if (badgesHtml) {
+            metaBadges.innerHTML = badgesHtml;
+            card.appendChild(metaBadges);
+          }
         }
 
         var cond = document.createElement("div");
         cond.className = "card-layer layer-formal";
-        cond.innerHTML = "<div class=\"layer-label\">Условие</div><div>" + ctx.formatRichText(task.condition || "") + "</div>";
+        cond.innerHTML =
+          "<div class=\"layer-label\">" + (proofMode ? "Формулировка теоремы / вопроса" : "Условие") + "</div>" +
+          "<div>" + ctx.formatRichText(task.condition || "") + "</div>";
         card.appendChild(cond);
 
         var hintBar = document.createElement("div");
@@ -141,9 +477,12 @@
         var b3 = document.createElement("button");
         b1.type = b2.type = b3.type = "button";
         b1.className = b2.className = b3.className = "step-btn";
-        b1.textContent = "Подсказка 1 (с чего начать)";
-        b2.textContent = "Подсказка 2 (формула / метод)";
-        b3.textContent = "Полное пошаговое решение";
+        b1.textContent = proofMode ? "1. Идея доказательства" : "Подсказка 1 (с чего начать)";
+        b2.textContent = proofMode ? "2. Ключевые леммы / схема" : "Подсказка 2 (формула / метод)";
+        b3.textContent = proofMode ? "3. Полное доказательство шаг за шагом" : "Полное пошаговое решение";
+
+        if (!task.hint1) b1.disabled = true;
+        if (!task.hint2) b2.disabled = true;
 
         var unlocked = 0;
         function renderStages() {
@@ -151,13 +490,17 @@
           if (unlocked >= 1 && task.hint1) {
             var h1 = document.createElement("div");
             h1.className = "hint-box";
-            h1.innerHTML = "<strong>Подсказка 1:</strong> " + ctx.formatRichText(task.hint1);
+            h1.innerHTML =
+              "<strong>" + (proofMode ? "Идея доказательства:" : "Подсказка 1:") + "</strong> " +
+              ctx.formatRichText(task.hint1);
             stageOut.appendChild(h1);
           }
           if (unlocked >= 2 && task.hint2) {
             var h2box = document.createElement("div");
             h2box.className = "hint-box";
-            h2box.innerHTML = "<strong>Подсказка 2:</strong> " + ctx.formatRichText(task.hint2);
+            h2box.innerHTML =
+              "<strong>" + (proofMode ? "Ключевые леммы и схема:" : "Подсказка 2:") + "</strong> " +
+              ctx.formatRichText(task.hint2);
             stageOut.appendChild(h2box);
           }
           if (unlocked >= 3) {
@@ -172,9 +515,11 @@
               );
             }).join("");
             sol.innerHTML =
-              "<div class=\"layer-label\">Полное решение</div>" +
+              "<div class=\"layer-label\">" + (proofMode ? "Полное доказательство" : "Полное решение") + "</div>" +
               "<div class=\"steps-list\">" + stepsHtml + "</div>" +
-              (task.answer ? "<p><strong>Ответ:</strong> " + ctx.formatRichText(task.answer) + "</p>" : "");
+              (task.answer
+                ? "<p class=\"task-answer\"><strong>" + (proofMode ? "Итог / вывод:" : "Ответ:") + "</strong> " + ctx.formatRichText(task.answer) + "</p>"
+                : "");
             stageOut.appendChild(sol);
           }
           ctx.renderMath(stageOut);

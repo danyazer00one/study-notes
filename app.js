@@ -540,9 +540,11 @@
     renderMath(tocContentEl);
   }
 
-  function buildStepsBlock(steps, labelText, startCollapsed) {
+  function buildStepsBlock(steps, labelText, startCollapsed, options) {
+    var opts = options || {};
     var wrap = document.createElement("div");
     var revealed = 0;
+    var skeletonOnly = false;
 
     var controls = document.createElement("div");
     controls.className = "steps-controls";
@@ -561,6 +563,17 @@
     controls.appendChild(btnAll);
     controls.appendChild(btnReset);
 
+    var btnSkeleton = null;
+    if (opts.allowSkeletonToggle) {
+      btnSkeleton = document.createElement("button");
+      btnSkeleton.type = "button";
+      btnSkeleton.className = "step-btn step-btn--skeleton";
+      btnSkeleton.setAttribute("aria-pressed", "false");
+      btnSkeleton.title = "Скрыть пояснения «Почему», чтобы видеть чистый скелет доказательства (клик по шагу откроет его обоснование)";
+      btnSkeleton.textContent = "Скрыть «Почему»";
+      controls.appendChild(btnSkeleton);
+    }
+
     var list = document.createElement("div");
     list.className = "steps-list";
 
@@ -570,6 +583,14 @@
       item.innerHTML =
         "<div class=\"step-action\">Шаг " + (idx + 1) + ". " + formatRichText(st.action) + "</div>" +
         "<div class=\"step-why\"><strong>Почему:</strong> " + formatRichText(st.why) + "</div>";
+      if (opts.allowSkeletonToggle) {
+        item.addEventListener("click", function (e) {
+          if (!skeletonOnly) return;
+          if (e.target.closest("button, a")) return;
+          if (window.getSelection && window.getSelection().toString()) return;
+          item.classList.toggle("is-why-open");
+        });
+      }
       list.appendChild(item);
       return item;
     });
@@ -588,6 +609,11 @@
       btnAll.textContent = "Показать все шаги";
       btnAll.disabled = revealed >= steps.length;
       btnReset.disabled = revealed === 0;
+      if (btnSkeleton) {
+        list.classList.toggle("is-skeleton", skeletonOnly);
+        btnSkeleton.setAttribute("aria-pressed", String(skeletonOnly));
+        btnSkeleton.textContent = skeletonOnly ? "Показать «Почему»" : "Скрыть «Почему»";
+      }
     }
 
     btnNext.addEventListener("click", function () {
@@ -600,10 +626,31 @@
     });
     btnReset.addEventListener("click", function () {
       revealed = 0;
+      itemEls.forEach(function (el) { el.classList.remove("is-why-open"); });
       sync();
     });
+    if (btnSkeleton) {
+      btnSkeleton.addEventListener("click", function () {
+        skeletonOnly = !skeletonOnly;
+        if (!skeletonOnly) {
+          itemEls.forEach(function (el) { el.classList.remove("is-why-open"); });
+        } else if (revealed === 0) {
+          revealed = steps.length;
+        }
+        sync();
+      });
+    }
 
     sync();
+
+    var ideaBox = null;
+    if (opts.proofIdea) {
+      ideaBox = document.createElement("div");
+      ideaBox.className = "proof-idea-box";
+      ideaBox.innerHTML =
+        "<span class=\"proof-idea-label\">💡 Идея доказательства:</span> " +
+        formatRichText(opts.proofIdea);
+    }
 
     if (startCollapsed) {
       var det = document.createElement("details");
@@ -612,12 +659,14 @@
       sum.textContent = labelText;
       var body = document.createElement("div");
       body.className = "spoiler-body";
+      if (ideaBox) body.appendChild(ideaBox);
       body.appendChild(controls);
       body.appendChild(list);
       det.appendChild(sum);
       det.appendChild(body);
       wrap.appendChild(det);
     } else {
+      if (ideaBox) wrap.appendChild(ideaBox);
       wrap.appendChild(controls);
       wrap.appendChild(list);
     }
@@ -638,8 +687,14 @@
     var titleWrap = document.createElement("div");
     titleWrap.className = "card-title-wrap";
     var tagLabel = meta.label + (card.difficulty ? " • " + card.difficulty : "");
+    var examBadgeHtml = card.examRef
+      ? "<span class=\"exam-ref-badge\"><span aria-hidden=\"true\">🎯</span><span>" + formatTitleHtml(card.examRef) + "</span></span>"
+      : "";
     titleWrap.innerHTML =
+      "<div class=\"card-badges\">" +
       "<span class=\"kind-tag\"><span aria-hidden=\"true\">" + meta.icon + "</span><span>" + escapeHtml(tagLabel) + "</span></span>" +
+      examBadgeHtml +
+      "</div>" +
       "<h2 class=\"card-title\">" + formatTitleHtml(card.title) + "</h2>";
 
     var tl = document.createElement("div");
@@ -823,7 +878,12 @@
       (legendHtml ? "<dl class=\"legend-list\">" + legendHtml + "</dl>" : "");
 
     if (Array.isArray(card.proofSteps) && card.proofSteps.length > 0) {
-      l4.appendChild(buildStepsBlock(card.proofSteps, "Доказательство (пошагово)", true));
+      l4.appendChild(
+        buildStepsBlock(card.proofSteps, "Доказательство (пошагово)", true, {
+          allowSkeletonToggle: true,
+          proofIdea: card.proofIdea || ""
+        })
+      );
     }
     art.appendChild(l4);
 
@@ -884,6 +944,8 @@
     var hay = [
       note.title,
       card.title,
+      card.examRef,
+      card.proofIdea,
       card.intuition,
       card.formal,
       card.condition,

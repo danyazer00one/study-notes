@@ -719,6 +719,13 @@ html[data-mode="practice"] .note-stream {
   max-width: 100%;
 }
 
+.card-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .kind-tag {
   display: inline-flex;
   align-items: center;
@@ -733,6 +740,19 @@ html[data-mode="practice"] .note-stream {
   background: color-mix(in oklab, var(--card-accent) 16%, transparent);
   color: var(--card-accent);
   border: 1px solid color-mix(in oklab, var(--card-accent) 45%, transparent);
+}
+
+.exam-ref-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(var(--rgb-thm), 0.14);
+  color: var(--c-thm-text);
+  border: 1px solid rgba(var(--rgb-thm), 0.45);
 }
 
 .card-title {
@@ -1050,6 +1070,45 @@ details.spoiler[open] > summary::before {
 .step-btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.step-btn--skeleton[aria-pressed="true"] {
+  background: rgba(var(--rgb-proof), 0.18);
+  border-color: var(--c-proof);
+  color: var(--text-main);
+}
+
+.proof-idea-box {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(var(--rgb-proof), 0.1);
+  border: 1px solid rgba(var(--rgb-proof), 0.4);
+  border-left: 3px solid var(--c-proof);
+  font-size: 0.92rem;
+  color: var(--text-main);
+}
+
+.proof-idea-label {
+  font-weight: 600;
+  color: var(--c-proof);
+}
+
+.steps-list.is-skeleton .step-item {
+  cursor: pointer;
+}
+
+.steps-list.is-skeleton .step-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.steps-list.is-skeleton .step-why {
+  display: none;
+}
+
+.steps-list.is-skeleton .step-item.is-why-open .step-why {
+  display: block;
 }
 
 .steps-list {

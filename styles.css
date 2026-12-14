@@ -928,8 +928,30 @@ html[data-mode="practice"] .note-stream {
   color: var(--c-trap-text);
 }
 
-.layer-prereqs { --layer-accent: var(--c-def); }
+.layer-prereqs { --layer-accent: var(--c-def); } /* оставлено для списка «Связанные термины» в глоссарии */
 .layer-intuition { --layer-accent: var(--c-int); }
+
+/* Главный блок карточки: понятное объяснение */
+.layer-intuition {
+  padding: 16px 18px;
+  border-left-width: 5px;
+  background: color-mix(in srgb, var(--c-int) 8%, var(--bg-elevated));
+  font-size: 1.04rem;
+  line-height: 1.7;
+}
+
+.layer-intuition .layer-label {
+  font-size: 0.86rem;
+  margin-bottom: 10px;
+}
+
+.layer-intuition .intuition-body p {
+  margin: 0 0 0.75em;
+}
+
+.layer-intuition .intuition-body > :last-child {
+  margin-bottom: 0;
+}
 .layer-visual { --layer-accent: var(--c-int); }
 .layer-formal { --layer-accent: var(--card-accent); }
 .layer-example { --layer-accent: var(--c-proof); }
@@ -946,11 +968,6 @@ html[data-mode="practice"] .note-stream {
   letter-spacing: 0.04em;
   color: var(--layer-accent);
   margin-bottom: 6px;
-}
-
-.prereq-list {
-  margin: 0;
-  padding-left: 18px;
 }
 
 .legend-list {
@@ -982,7 +999,6 @@ html[data-mode="practice"] .note-stream {
 }
 
 /* Режим «Шпаргалка» */
-body.cheat-mode .layer-prereqs,
 body.cheat-mode .layer-intuition,
 body.cheat-mode .layer-visual,
 body.cheat-mode .layer-example,

@@ -7,7 +7,7 @@
   var KIND_META = {
     definition: { label: "Определение / База", icon: "📘" },
     theorem: { label: "Теорема / Закон", icon: "📐" },
-    intuition: { label: "Интуиция и пример", icon: "💡" },
+    intuition: { label: "Как это работает", icon: "💡" },
     trap: { label: "Ловушка на экзамене", icon: "⚠️" },
     algorithm: { label: "Алгоритм решения", icon: "⚙️" },
     proof: { label: "Доказательство", icon: "🧩" },
@@ -543,7 +543,7 @@
   function buildStepsBlock(steps, labelText, startCollapsed, options) {
     var opts = options || {};
     var wrap = document.createElement("div");
-    var revealed = 0;
+    var revealed = opts.revealAll ? steps.length : 0;
     var skeletonOnly = false;
 
     var controls = document.createElement("div");
@@ -667,7 +667,7 @@
       wrap.appendChild(det);
     } else {
       if (ideaBox) wrap.appendChild(ideaBox);
-      wrap.appendChild(controls);
+      if (!opts.revealAll) wrap.appendChild(controls);
       wrap.appendChild(list);
     }
     return wrap;
@@ -832,23 +832,13 @@
       return art;
     }
 
-    // Слой 1: Prereqs
-    if (Array.isArray(card.prereqs) && card.prereqs.length > 0) {
-      var l1 = document.createElement("section");
-      l1.className = "card-layer layer-prereqs";
-      var itemsHtml = card.prereqs.map(function (p) {
-        var txt = typeof p === "string" ? p : p.text;
-        return "<li>" + formatRichText(txt) + "</li>";
-      }).join("");
-      l1.innerHTML = "<div class=\"layer-label\">1. На чём это стоит</div><ul class=\"prereq-list\">" + itemsHtml + "</ul>";
-      art.appendChild(l1);
-    }
+    // Поле card.prereqs в старых файлах намеренно игнорируется (блок «На чём это стоит» убран).
 
-    // Слой 2: Intuition
+    // Слой 1: Понятное объяснение (главный визуальный центр карточки)
     if (card.intuition) {
       var l2 = document.createElement("section");
       l2.className = "card-layer layer-intuition";
-      l2.innerHTML = "<div class=\"layer-label\">2. Суть и интуиция</div><div>" + formatRichText(card.intuition) + "</div>";
+      l2.innerHTML = "<div class=\"layer-label\">💡 Понятное объяснение</div><div class=\"intuition-body\">" + formatRichText(card.intuition) + "</div>";
       art.appendChild(l2);
     }
 
@@ -856,7 +846,7 @@
     if (card.visual && window.STUDY_VISUALS) {
       var l3 = document.createElement("section");
       l3.className = "card-layer layer-visual";
-      l3.innerHTML = "<div class=\"layer-label\">3. Иллюстрация</div>";
+      l3.innerHTML = "<div class=\"layer-label\">Иллюстрация</div>";
       l3.appendChild(window.STUDY_VISUALS.renderVisualBlock(card.visual));
       art.appendChild(l3);
     }
@@ -873,7 +863,7 @@
       );
     }).join("");
     l4.innerHTML =
-      "<div class=\"layer-label\">4. Строгая формулировка и легенда</div>" +
+      "<div class=\"layer-label\">Строгая формулировка и легенда</div>" +
       "<div>" + formatRichText(card.formal) + "</div>" +
       (legendHtml ? "<dl class=\"legend-list\">" + legendHtml + "</dl>" : "");
 
@@ -896,10 +886,10 @@
         ? card.workedExample
         : (card.workedExample && card.workedExample.problem) || "";
       l5.innerHTML =
-        "<div class=\"layer-label\">5. " + formatTitleHtml(exTitle) + "</div>" +
+        "<div class=\"layer-label\">" + formatTitleHtml(exTitle) + "</div>" +
         "<div>" + formatRichText(exProb) + "</div>";
       if (Array.isArray(card.steps) && card.steps.length > 0) {
-        l5.appendChild(buildStepsBlock(card.steps, "Пошаговый разбор", false));
+        l5.appendChild(buildStepsBlock(card.steps, "Пошаговый разбор", false, { revealAll: true }));
       }
       if (card.workedExample && card.workedExample.answer) {
         var ans = document.createElement("p");
@@ -922,7 +912,7 @@
           "</div>"
         );
       }).join("");
-      l6t.innerHTML = "<div class=\"layer-label\">6. Ловушки и частые ошибки</div>" + trapsHtml;
+      l6t.innerHTML = "<div class=\"layer-label\">Ловушки и частые ошибки</div>" + trapsHtml;
       art.appendChild(l6t);
     }
 

@@ -2,10 +2,14 @@
 """
 Валидатор качества конспектов для study-hub/.
 Запуск:
-    py study-hub/validate_note.py <путь_к_файлу.js>
+    py study-hub/validate_note.py [--strict] <путь_к_файлу.js>
+
+Качество `intuition` (длина, не копия `formal`) по умолчанию даёт WARN;
+с флагом --strict (обязателен для НОВЫХ конспектов) — ошибка.
     python study-hub/validate_note.py <путь_к_файлу.js>
 """
 
+import difflib
 import json
 import os
 import re
@@ -18,6 +22,12 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+# Качество объяснения: по умолчанию WARN (старые файлы не падают), с флагом --strict — ошибка.
+MIN_INTUITION_CHARS = 250
+MIN_INTUITION_SENTENCES = 3
+STRICT_QUALITY = False
+WARNINGS: list[str] = []
 
 ALLOWED_KINDS = {"definition", "theorem", "intuition", "trap", "algorithm", "proof"}
 ALLOWED_TASK_DIFFICULTIES = {"базовая", "средняя", "сложная", "экзамен"}
@@ -216,6 +226,42 @@ def validate_task_card(card: dict, c_ctx: str, is_linalg: bool) -> tuple[list[st
     return errs, has_valid_visual
 
 
+def strip_math(text: str) -> str:
+    text = re.sub(r"\$\$.*?\$\$", " ", text, flags=re.DOTALL)
+    text = re.sub(r"\$[^$]*\$", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def count_sentences(text: str) -> int:
+    parts = re.split(r"(?<=[.!?…])\s+|\n+", text)
+    return sum(1 for p in parts if len(re.findall(r"[A-Za-zА-Яа-яЁё]{2,}", p)) >= 3)
+
+
+def check_explanation_quality(card: dict, c_ctx: str) -> list[str]:
+    """Проверка, что intuition — настоящее объяснение, а не отписка и не копия formal."""
+    issues = []
+    intu = card.get("intuition")
+    if not is_non_empty_str(intu):
+        return issues
+    prose = strip_math(intu)
+    n_chars = len(prose)
+    n_sent = count_sentences(prose)
+    if n_chars < MIN_INTUITION_CHARS and n_sent < MIN_INTUITION_SENTENCES:
+        issues.append(
+            f"{c_ctx}: `intuition` слишком короткое ({n_chars} симв. текста без формул, {n_sent} предл.): "
+            f"нужно ≥{MIN_INTUITION_CHARS} символов или ≥{MIN_INTUITION_SENTENCES} содержательных предложений — "
+            "связное объяснение зачем это нужно и как работает, а не однострочное определение."
+        )
+    formal = card.get("formal")
+    if is_non_empty_str(formal):
+        ratio = difflib.SequenceMatcher(None, re.sub(r"\s+", " ", intu.strip()), re.sub(r"\s+", " ", formal.strip())).ratio()
+        if ratio > 0.8:
+            issues.append(f"{c_ctx}: `intuition` почти совпадает с `formal` (сходство {ratio:.0%}) — объяснение подменено формулировкой.")
+        elif n_chars < MIN_INTUITION_CHARS and len(strip_math(formal)) > 2 * max(n_chars, 1) and n_sent < MIN_INTUITION_SENTENCES + 1:
+            issues.append(f"{c_ctx}: `formal` содержательнее `intuition` — объяснение должно идти первым и быть главным.")
+    return issues
+
+
 def validate_note(note: dict, note_idx: int) -> tuple[list[str], int]:
     errs = []
     n_ctx = f"Конспект #{note_idx} ({note.get('id', 'без id')})"
@@ -244,6 +290,7 @@ def validate_note(note: dict, note_idx: int) -> tuple[list[str], int]:
 
     valid_visual_count = 0
     is_linalg = note.get("subjectId") == "linalg"
+    quality_issues: list[str] = []
 
     for c_idx, card in enumerate(cards, start=1):
         c_ctx = f"{n_ctx} -> карточка #{c_idx} ({card.get('id', 'без id') if isinstance(card, dict) else '?'})"
@@ -266,15 +313,10 @@ def validate_note(note: dict, note_idx: int) -> tuple[list[str], int]:
         if kind not in ALLOWED_KINDS:
             errs.append(f"{c_ctx}: поле `kind` должно быть из {sorted(ALLOWED_KINDS)}, получено {kind!r}.")
 
-        # prereqs
-        prereqs = card.get("prereqs")
-        if not isinstance(prereqs, list) or len(prereqs) == 0:
-            errs.append(f"{c_ctx}: обязательное поле `prereqs` отсутствует или пусто.")
-        else:
-            for p_idx, pr in enumerate(prereqs, start=1):
-                ok = is_non_empty_str(pr) or (isinstance(pr, dict) and is_non_empty_str(pr.get("text")))
-                if not ok:
-                    errs.append(f"{c_ctx} -> prereqs[{p_idx}]: должен быть непустой строкой или {{ text }}.")
+        # prereqs: устарело, полностью игнорируется (в карточках больше не рендерится).
+
+        # качество объяснения (intuition) и честность formal
+        quality_issues.extend(check_explanation_quality(card, c_ctx))
 
         # symbolLegend
         legend = card.get("symbolLegend")
@@ -328,15 +370,23 @@ def validate_note(note: dict, note_idx: int) -> tuple[list[str], int]:
             "необходима хотя бы одна валидная визуализация (`visual`) в карточках."
         )
 
+    if STRICT_QUALITY:
+        errs.extend(quality_issues)
+    else:
+        WARNINGS.extend(quality_issues)
+
     return errs, len(cards)
 
 
 def main() -> int:
-    if len(sys.argv) < 2:
-        print("Использование: py study-hub/validate_note.py <путь_к_файлу.js>")
+    global STRICT_QUALITY
+    args = [a for a in sys.argv[1:] if a != "--strict"]
+    STRICT_QUALITY = len(args) != len(sys.argv) - 1
+    if len(args) < 1:
+        print("Использование: py study-hub/validate_note.py [--strict] <путь_к_файлу.js>")
         return 2
 
-    target = Path(sys.argv[1])
+    target = Path(args[0])
     if not target.is_file():
         print(f"ОШИБКА: файл не найден: {target}")
         return 1
@@ -365,6 +415,12 @@ def main() -> int:
             print(f"  - {err}")
         return 1
 
+    if WARNINGS:
+        print(f"WARN: {target}: {len(WARNINGS)} замечаний по качеству объяснения (файл стоит переписать; --strict сделает их ошибками)")
+        for w in WARNINGS[:15]:
+            print(f"  ~ {w}")
+        if len(WARNINGS) > 15:
+            print(f"  ~ ... и ещё {len(WARNINGS) - 15}")
     print(f"OK: {target} ({total_cards} cards validated)")
     return 0
 

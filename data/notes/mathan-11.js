@@ -177,7 +177,10 @@ window.STUDY_NOTES.push({
         "3. **Логарифм** ($n = 1, 2, 3, \\dots$): $\\ln(1 + x) = x - \\frac{x^2}{2} + \\frac{x^3}{3} - \\frac{x^4}{4} + \\dots + \\frac{(-1)^{n+1}}{n}x^n + o(x^n)$\n" +
         "4. **Экспонента** *(сверено с п. 4.11 официального PDF; в рукописи на стр. 7 не дописано, $n = 0, 1, 2, \\dots$)*: $e^x = 1 + x + \\frac{x^2}{2!} + \\frac{x^3}{3!} + \\dots + \\frac{x^n}{n!} + o(x^n)$\n" +
         "5. **Степенная** *(сверено с п. 4.11 официального PDF; в рукописи на стр. 7 не дописано, $\\alpha \\in \\mathbb{R},\\; n = 1, 2, \\dots$)*: $(1 + x)^\\alpha = 1 + \\alpha x + \\frac{\\alpha(\\alpha - 1)}{2!}x^2 + \\dots + \\frac{\\alpha(\\alpha - 1)\\cdots(\\alpha - n + 1)}{n!}x^n + o(x^n)$\n\n" +
-        "**Замечание 2:** если $f(x) = P(x) + o(x^m)$ при $x \\to 0$, то $\\lim_{x \\to 0}\\frac{f(x) - P(x)}{x^m} = \\lim_{x \\to 0}\\alpha(x) = 0$.",
+        "**Замечание 2:** если $f(x) = P(x) + o(x^m)$ при $x \\to 0$, то $\\lim_{x \\to 0}\\frac{f(x) - P(x)}{x^m} = \\lim_{x \\to 0}\\alpha(x) = 0$.\n\n" +
+        "**Практический приём (вывод $\\operatorname{tg} x - x$ до $o(x^3)$ без отдельной формулы тангенса):** приводим разность к общему знаменателю $\\cos x$ и подставляем базовые формулы для $\\sin x$ (до $o(x^3)$) и $\\cos x$ (до $o(x^2)$, т.к. $\\cos x$ умножается на $x$):\n" +
+        "$$\\operatorname{tg} x - x = \\frac{\\sin x - x\\cos x}{\\cos x} = \\frac{\\left(x - \\frac{x^3}{6} + o(x^3)\\right) - x\\left(1 - \\frac{x^2}{2} + o(x^2)\\right)}{\\cos x} = \\frac{\\frac{x^3}{3} + o(x^3)}{\\cos x} = \\frac{x^3}{3} + o(x^3)$$\n" +
+        "*(Пояснение последнего перехода: $\\frac{1}{\\cos x} = 1 + \\frac{1 - \\cos x}{\\cos x} = 1 + o(1)$, поэтому $\\left(\\frac{x^3}{3} + o(x^3)\\right)\\big(1 + o(1)\\big) = \\frac{x^3}{3} + o(x^3)$. Заодно в числителе выписана популярная пара $x\\cos x - \\sin x = -\\frac{x^3}{3} + o(x^3)$.)*",
       symbolLegend: [
         { symbol: "$P(x)$", meaning: "многочлен (главная асимптотическая часть формулы до степени $m$)" },
         { symbol: "$o(x^m)$", meaning: "остаток вида $\\alpha(x) \\cdot x^m$, где $\\alpha(x) \\to 0$ при $x \\to 0$" },

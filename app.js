@@ -741,6 +741,15 @@
         "<div>" + formatRichText(card.condition || "") + "</div>";
       art.appendChild(condLayer);
 
+      if (card.intuition) {
+        var taskIntu = document.createElement("section");
+        taskIntu.className = "card-layer layer-intuition";
+        taskIntu.innerHTML =
+          "<div class=\"layer-label\">💡 Идея и как к этому подойти</div>" +
+          "<div class=\"intuition-body\">" + formatRichText(card.intuition) + "</div>";
+        art.appendChild(taskIntu);
+      }
+
       if (card.visual && window.STUDY_VISUALS) {
         var visLayer = document.createElement("section");
         visLayer.className = "card-layer layer-visual";

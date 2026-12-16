@@ -128,6 +128,7 @@ window.STUDY_SUBJECTS = [
     description: "Подготовка к КР 17 декабря: New Language Leader Intermediate (Units 1–4: Personality, Travel, Work, Language), IELTS Listening (Parts 1–4, Distractors) и Academic PEEL Paragraph.",
     discoveredSources: [
       { id: "eng-kr-1712", title: "КР 17.12 (сайт): IELTS Listening, PEEL Paragraph и Units 1–4", path: "study-hub/data/notes/english-kr-1712.js" },
+      { id: "eng-peel-b1", title: "Шпаргалка PEEL (B1+, сайт): 4 эталонных абзаца и конструктор к КР 17.12", path: "study-hub/data/notes/english-peel-b1.js" },
       { id: "eng-dec17", title: "Регламент КР 17 декабря (Dec 17.docx)", path: "English/Dec 17.docx" },
       { id: "eng-book", title: "Учебник New Language Leader Intermediate (Units 1–4, pp. 6–45, 126–133)", path: "English/New_Language_Leader_Intermediate_Coursebook.pdf" },
       { id: "eng-vocab", title: "Словарь (vocabulary.md)", path: "English/vocabulary.md" },

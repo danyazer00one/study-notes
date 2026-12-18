@@ -3,8 +3,24 @@
 
   var PRACTICE_STORAGE_KEY = "studyHub.practice.v1";
 
-  // Состояние фильтров и случайного билета хранится строго раздельно по каждому subjectId
+  // Состояние фильтров, случайного билета и таймера хранится строго раздельно по каждому subjectId
   var uiBySubject = {};
+  var DEFAULT_TIMER_SECONDS = 60 * 60;
+  var activeTimerInterval = null;
+
+  function stopActiveTimer() {
+    if (activeTimerInterval !== null) {
+      clearInterval(activeTimerInterval);
+      activeTimerInterval = null;
+    }
+  }
+
+  function formatTimer(sec) {
+    var s = Math.max(0, Math.floor(sec));
+    var mm = Math.floor(s / 60);
+    var ss = s % 60;
+    return (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
+  }
 
   function getSubjectUi(subjectId) {
     var key = subjectId || "__none__";
@@ -12,10 +28,18 @@
       uiBySubject[key] = {
         activeTag: "all",
         unsolvedOnly: false,
-        ticketIds: null
+        ticketIds: null,
+        timerSeconds: DEFAULT_TIMER_SECONDS,
+        timerRunning: false
       };
     }
     return uiBySubject[key];
+  }
+
+  function resetSubjectTimer(subjUi) {
+    stopActiveTimer();
+    subjUi.timerSeconds = DEFAULT_TIMER_SECONDS;
+    subjUi.timerRunning = false;
   }
 
   function loadPracticeState() {
@@ -102,25 +126,138 @@
     return unsolved.concat(solved).slice(0, count);
   }
 
-  function generateRandomTicket(subjectTasks, state, prevIds) {
-    if (!subjectTasks || subjectTasks.length === 0) return [];
+  function pickOneFromPool(pool, usedIds, state) {
+    var avail = pool.filter(function (t) { return !usedIds[t.id]; });
+    if (avail.length === 0) return null;
+    var chosen = pickPrioritized(avail, 1, state)[0] || null;
+    if (chosen) usedIds[chosen.id] = true;
+    return chosen;
+  }
+
+  function buildMathanTicket(subjectTasks, state) {
+    var used = {};
+    var picked = [];
+    var targetCount = Math.min(5, subjectTasks.length);
+
+    function take(primaryPool, fallbackPool) {
+      var item = pickOneFromPool(primaryPool, used, state);
+      if (!item && fallbackPool) {
+        item = pickOneFromPool(fallbackPool, used, state);
+      }
+      if (item) picked.push(item);
+    }
+
+    var allProofs = subjectTasks.filter(isProofTask);
+    var allProblems = subjectTasks.filter(function (t) { return !isProofTask(t); });
+
+    // Слот 1: большая теорема с доказательством (В.1–34)
+    var slot1 = subjectTasks.filter(function (t) {
+      return isProofTask(t) && getTaskExamCategory(t).toLowerCase() === "билет теории";
+    });
+    take(slot1, allProofs);
+
+    // Слот 2: короткое доказательство № 2 (прошлый билет или Кудрявцев-док-во)
+    var slot2 = subjectTasks.filter(function (t) {
+      return String(t.id || "").indexOf("mathan-past-p2-") === 0;
+    });
+    var slot2Fallback = allProofs.filter(function (t) {
+      var cat = getTaskExamCategory(t).toLowerCase();
+      return cat === "прошлый билет" || cat === "кудрявцев";
+    });
+    take(slot2, slot2Fallback.length ? slot2Fallback : allProofs);
+
+    // Слот 3: предел функции № 3
+    var slot3 = subjectTasks.filter(function (t) {
+      return String(t.id || "").indexOf("mathan-past-p3-") === 0;
+    });
+    take(slot3, allProblems);
+
+    // Слот 4: формулировка / определение + область определения (№ 4–5)
+    var slot4 = subjectTasks.filter(function (t) {
+      return String(t.id || "").indexOf("mathan-past-p45-") === 0;
+    });
+    take(slot4, allProofs);
+
+    // Слот 5: практика Кудрявцев / КР-2
+    var slot5 = allProblems.filter(function (t) {
+      var cat = getTaskExamCategory(t).toLowerCase();
+      return cat === "кудрявцев" || cat === "контроль-2";
+    });
+    take(slot5, allProblems);
+
+    while (picked.length < targetCount) {
+      var extra = pickOneFromPool(subjectTasks, used, state);
+      if (!extra) break;
+      picked.push(extra);
+    }
+    return picked;
+  }
+
+  function buildDiscreteTicket(subjectTasks, state) {
+    var used = {};
+    var picked = [];
+    var targetCount = Math.min(5, subjectTasks.length);
 
     var proofs = subjectTasks.filter(isProofTask);
     var problems = subjectTasks.filter(function (t) { return !isProofTask(t); });
 
+    // Слот 1: теория / доказательство (если есть)
+    if (proofs.length > 0) {
+      var th = pickOneFromPool(proofs, used, state);
+      if (th) picked.push(th);
+    }
+
+    // Слоты 2–5: практика строго из разных тематических групп (groupTitle)
+    var byGroup = {};
+    problems.forEach(function (t) {
+      var g = t.groupTitle || "Задачи";
+      if (!byGroup[g]) byGroup[g] = [];
+      byGroup[g].push(t);
+    });
+    var groupNames = shuffleCopy(Object.keys(byGroup));
+    for (var i = 0; i < groupNames.length && picked.length < targetCount; i++) {
+      var item = pickOneFromPool(byGroup[groupNames[i]], used, state);
+      if (item) picked.push(item);
+    }
+
+    // Fallback: добираем оставшиеся слоты из доступного пула subjectTasks
+    while (picked.length < targetCount) {
+      var extra = pickOneFromPool(problems, used, state) || pickOneFromPool(subjectTasks, used, state);
+      if (!extra) break;
+      picked.push(extra);
+    }
+    return picked;
+  }
+
+  function generateRandomTicket(subjectTasks, state, prevIds, subjectId) {
+    if (!subjectTasks || subjectTasks.length === 0) return [];
+
+    // Дополнительная страховка: строгий отбор только по активному subjectId
+    var scopedTasks = subjectId
+      ? subjectTasks.filter(function (t) { return t.subjectId === subjectId; })
+      : subjectTasks.slice();
+    if (scopedTasks.length === 0) return [];
+
+    var proofs = scopedTasks.filter(isProofTask);
+    var problems = scopedTasks.filter(function (t) { return !isProofTask(t); });
+
     function buildOnce() {
       var picked = [];
-      if (proofs.length > 0 && problems.length > 0) {
+      if (subjectId === "mathan") {
+        picked = buildMathanTicket(scopedTasks, state);
+      } else if (subjectId === "discrete") {
+        picked = buildDiscreteTicket(scopedTasks, state);
+      } else if (proofs.length > 0 && problems.length > 0) {
         picked = picked.concat(pickPrioritized(proofs, 1, state));
         picked = picked.concat(pickPrioritized(problems, 2, state));
       } else {
-        picked = pickPrioritized(subjectTasks, Math.min(3, subjectTasks.length), state);
+        picked = pickPrioritized(scopedTasks, Math.min(3, scopedTasks.length), state);
       }
       return picked.map(function (t) { return t.id; });
     }
 
     var ids = buildOnce();
-    if (prevIds && prevIds.length === ids.length && subjectTasks.length > ids.length) {
+    if (prevIds && prevIds.length === ids.length && scopedTasks.length > ids.length) {
       var prevKey = prevIds.slice().sort().join("|");
       for (var attempt = 0; attempt < 5; attempt++) {
         if (ids.slice().sort().join("|") !== prevKey) break;
@@ -128,6 +265,29 @@
       }
     }
     return ids;
+  }
+
+  function getChecklistItems(subjectId) {
+    if (subjectId === "mathan") {
+      return [
+        "Указаны область определения $f$ (например, $f: \\dot{W}(a) \\to \\mathbb{R}$, $f: (a - \\delta_0, a) \\to \\mathbb{R}$) и вложение $\\dot{B}_\\delta(a) \\subseteq \\dot{W}(a)$ внутри $\\exists \\delta > 0$.",
+        "Проверены точка выколотости над $\\dot{B}_\\delta(a)$, индекс $\\delta$ (не $\\varepsilon$!), знак $\\subseteq$ (не $\\in$) и непустота пересечения окрестностей.",
+        "На $(M_0, +\\infty)$ взято $M = \\max\\{M_0, M_1, M_2\\}$; чётко различены $x \\to +\\infty$ и $x \\to \\infty$.",
+        "В пределах с $o(x^m)$ выполнено почленное деление $\\frac{o(x^m)}{x^m} \\to 0$ и явно вынесены ненулевые множители (например, $\\cos x \\to 1$)."
+      ];
+    }
+    if (subjectId === "discrete") {
+      return [
+        "В уравнениях с множествами проверено условие разрешимости без $X$ (если $AB \\ne \\emptyset$, ответ $0$, а не $2^k$).",
+        "В порядке проверены изолированные элементы (одновременно $\\min$ и $\\max$) и отличие минимального от наименьшего.",
+        "В коде Прюфера: длина $|P(T)| = n - 2$ (вершин на 2 больше!), $\\max \\deg = \\max(\\text{кратность}) + 1$.",
+        "В планарных графах: $n - m + f = 1 + k$ (для $k$ компонент), число внутренних граней равно $f - 1$."
+      ];
+    }
+    return [
+      "Проверены все условия теорем, ОДЗ и граничные случаи.",
+      "Проверены знаки, кванторы и сделана подстановка/проверка ответа."
+    ];
   }
 
   function matchesSearch(task, query) {
@@ -146,6 +306,9 @@
   }
 
   function renderPracticeView(container, ctx) {
+    // Гарантированно останавливаем прошлый интервал таймера при любом перерендере/смене предмета
+    stopActiveTimer();
+
     var allTasks = Array.isArray(window.PRACTICE_BANK) ? window.PRACTICE_BANK : [];
     var state = loadPracticeState();
 
@@ -267,7 +430,8 @@
       ticketBtn.textContent = isTicketMode ? "🔄 Другой билет" : "🎲 Случайный билет";
       ticketBtn.title = "Собрать случайный мини-билет по предмету «" + (subj ? subj.name : "") + "» (теория + задачи)";
       ticketBtn.addEventListener("click", function () {
-        subjUi.ticketIds = generateRandomTicket(subjectTasks, state, subjUi.ticketIds);
+        resetSubjectTimer(subjUi);
+        subjUi.ticketIds = generateRandomTicket(subjectTasks, state, subjUi.ticketIds, activeSubjectId);
         renderPracticeView(container, ctx);
         ctx.renderMath(container);
       });
@@ -279,6 +443,7 @@
         exitTicketBtn.className = "pill-btn";
         exitTicketBtn.textContent = "✕ Все задачи";
         exitTicketBtn.addEventListener("click", function () {
+          resetSubjectTimer(subjUi);
           subjUi.ticketIds = null;
           renderPracticeView(container, ctx);
           ctx.renderMath(container);
@@ -310,6 +475,7 @@
 
       chipsRow.appendChild(
         makeChip("Все", subjectTasks.length, !isTicketMode && subjUi.activeTag === "all" && !subjUi.unsolvedOnly, "", function () {
+          resetSubjectTimer(subjUi);
           subjUi.ticketIds = null;
           subjUi.activeTag = "all";
           subjUi.unsolvedOnly = false;
@@ -321,6 +487,7 @@
       var unsolvedCount = subjectTasks.filter(function (t) { return state[t.id] !== "solved"; }).length;
       chipsRow.appendChild(
         makeChip("Нерешённые", unsolvedCount, !isTicketMode && subjUi.unsolvedOnly, "practice-chip--unsolved", function () {
+          resetSubjectTimer(subjUi);
           subjUi.ticketIds = null;
           subjUi.unsolvedOnly = !subjUi.unsolvedOnly;
           renderPracticeView(container, ctx);
@@ -333,6 +500,7 @@
         var active = !isTicketMode && subjUi.activeTag.toLowerCase() === low;
         chipsRow.appendChild(
           makeChip(cat, categoryCounts[low] || 0, active, "", function () {
+            resetSubjectTimer(subjUi);
             subjUi.ticketIds = null;
             subjUi.activeTag = active ? "all" : cat;
             renderPracticeView(container, ctx);
@@ -354,13 +522,120 @@
 
       var banner = document.createElement("div");
       banner.className = "practice-ticket-banner";
-      banner.innerHTML =
-        "<div class=\"practice-ticket-info\">" +
+
+      var bannerTop = document.createElement("div");
+      bannerTop.className = "practice-ticket-top";
+
+      var ticketInfo = document.createElement("div");
+      ticketInfo.className = "practice-ticket-info";
+      ticketInfo.innerHTML =
         "<strong>🎲 Случайный билет — " + ctx.escapeHtml(subj ? subj.name : "") + "</strong>" +
         "<span class=\"practice-ticket-meta\">" +
         (ticketParts.length ? ticketParts.join(" • ") : "задач: " + filtered.length) +
-        " • Решай с чистого листа, не открывая подсказки сразу</span>" +
-        "</div>";
+        " • Решай с чистого листа, не открывая подсказки сразу</span>";
+
+      var timerWrap = document.createElement("div");
+      timerWrap.className = "practice-timer";
+
+      var timerReadout = document.createElement("span");
+      timerReadout.className = "practice-timer-readout";
+      timerReadout.setAttribute("aria-live", "off");
+
+      var timerToggleBtn = document.createElement("button");
+      timerToggleBtn.type = "button";
+      timerToggleBtn.className = "pill-btn practice-timer-btn";
+
+      var timerResetBtn = document.createElement("button");
+      timerResetBtn.type = "button";
+      timerResetBtn.className = "pill-btn practice-timer-btn";
+      timerResetBtn.textContent = "↺ Сброс";
+
+      function syncTimerUi() {
+        var isWarning = subjUi.timerSeconds <= 5 * 60;
+        timerReadout.textContent = "⏱ " + formatTimer(subjUi.timerSeconds);
+        timerReadout.classList.toggle("is-warning", isWarning);
+        if (subjUi.timerSeconds <= 0) {
+          timerToggleBtn.textContent = "Время вышло";
+          timerToggleBtn.disabled = true;
+        } else {
+          timerToggleBtn.disabled = false;
+          timerToggleBtn.textContent = subjUi.timerRunning ? "⏸ Пауза" : "▶ Старт";
+        }
+      }
+
+      function startTimerLoop() {
+        stopActiveTimer();
+        if (subjUi.timerSeconds <= 0) {
+          subjUi.timerRunning = false;
+          syncTimerUi();
+          return;
+        }
+        subjUi.timerRunning = true;
+        syncTimerUi();
+        activeTimerInterval = setInterval(function () {
+          // Если пользователь ушёл с вкладки «Контрольные» или переключил вид — очищаем интервал
+          if (!document.body.contains(timerReadout)) {
+            stopActiveTimer();
+            subjUi.timerRunning = false;
+            return;
+          }
+          if (subjUi.timerSeconds > 0) {
+            subjUi.timerSeconds -= 1;
+          }
+          if (subjUi.timerSeconds <= 0) {
+            subjUi.timerSeconds = 0;
+            subjUi.timerRunning = false;
+            stopActiveTimer();
+          }
+          syncTimerUi();
+        }, 1000);
+      }
+
+      timerToggleBtn.addEventListener("click", function () {
+        if (subjUi.timerRunning) {
+          stopActiveTimer();
+          subjUi.timerRunning = false;
+          syncTimerUi();
+        } else {
+          startTimerLoop();
+        }
+      });
+
+      timerResetBtn.addEventListener("click", function () {
+        resetSubjectTimer(subjUi);
+        syncTimerUi();
+      });
+
+      syncTimerUi();
+      if (subjUi.timerRunning && subjUi.timerSeconds > 0) {
+        startTimerLoop();
+      }
+
+      timerWrap.appendChild(timerReadout);
+      timerWrap.appendChild(timerToggleBtn);
+      timerWrap.appendChild(timerResetBtn);
+
+      bannerTop.appendChild(ticketInfo);
+      bannerTop.appendChild(timerWrap);
+      banner.appendChild(bannerTop);
+
+      var checkItems = getChecklistItems(activeSubjectId);
+      if (checkItems.length > 0) {
+        var checklist = document.createElement("details");
+        checklist.className = "practice-ticket-checklist";
+        var summary = document.createElement("summary");
+        summary.textContent = "✓ Чек-лист самопроверки перед сдачей бланка";
+        checklist.appendChild(summary);
+        var ul = document.createElement("ul");
+        checkItems.forEach(function (txt) {
+          var li = document.createElement("li");
+          li.innerHTML = ctx.formatRichText(txt);
+          ul.appendChild(li);
+        });
+        checklist.appendChild(ul);
+        banner.appendChild(checklist);
+      }
+
       container.appendChild(banner);
     }
 
